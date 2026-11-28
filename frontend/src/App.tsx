@@ -1,24 +1,27 @@
-import { APITester } from "./APITester";
-import "./index.css";
+import React from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { MainLayout } from '@/components/layout/MainLayout'
+import { HomePage } from '@/pages/HomePage'
+import { PropertiesPage } from '@/pages/PropertiesPage'
+import { PropertyDetailPage } from '@/pages/PropertyDetailPage'
+import { CreatePropertyPage } from '@/pages/CreatePropertyPage'
+import { EditPropertyPage } from '@/pages/EditPropertyPage'
 
-import logo from "./logo.svg";
-import reactLogo from "./react.svg";
-
-export function App() {
+export const App: React.FC = () => {
   return (
-    <div className="app">
-      <div className="logo-container">
-        <img src={logo} alt="Bun Logo" className="logo bun-logo" />
-        <img src={reactLogo} alt="React Logo" className="logo react-logo" />
-      </div>
-
-      <h1>Bun + React</h1>
-      <p>
-        Edit <code>src/App.tsx</code> and save to test HMR
-      </p>
-      <APITester />
-    </div>
-  );
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<MainLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="propiedades" element={<PropertiesPage />} />
+          <Route path="propiedades/:id" element={<PropertyDetailPage />} />
+          <Route path="propiedades/:id/editar" element={<EditPropertyPage />} />
+          <Route path="nueva-propiedad" element={<CreatePropertyPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
+  )
 }
 
-export default App;
+export default App
