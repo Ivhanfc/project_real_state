@@ -11,3 +11,9 @@ plugins:
     out: contracts/gen
     opt:
       - paths=source_relative
+
+# Generates TypeScript schemas and service descriptors for @connectrpc/connect
+  - remote: buf.build/bufbuild/es
+    out: frontend/gen
+    opt:
+      - target=ts
