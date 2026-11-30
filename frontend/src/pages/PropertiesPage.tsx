@@ -9,6 +9,7 @@ export const PropertiesPage: React.FC = () => {
   const [properties, setProperties] = useState<Property[]>([])
   const [zones, setZones] = useState<string[]>([])
   const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
   const [filters, setFilters] = useState<PropertyFilterParams>({
     search: '',
     zone: 'all',
@@ -16,15 +17,27 @@ export const PropertiesPage: React.FC = () => {
   })
 
   useEffect(() => {
-    propertyService.getAvailableZones().then(setZones)
+    propertyService
+      .getAvailableZones()
+      .then(setZones)
+      .catch(() => setZones([]))
   }, [])
 
   useEffect(() => {
     setIsLoading(true)
-    propertyService.getAll(filters).then((data) => {
-      setProperties(data)
-      setIsLoading(false)
-    })
+    propertyService
+      .getAll(filters)
+      .then((data) => {
+        setProperties(data)
+        setError(null)
+      })
+      .catch((err) => {
+        setProperties([])
+        setError(err instanceof Error ? err.message : 'Could not connect to the backend server')
+      })
+      .finally(() => {
+        setIsLoading(false)
+      })
   }, [filters])
 
   const handleReset = () => {
@@ -56,6 +69,12 @@ export const PropertiesPage: React.FC = () => {
           {properties.length} {properties.length === 1 ? 'inmueble encontrado' : 'inmuebles encontrados'}
         </div>
       </ScrollReveal>
+
+      {error && (
+        <div className="mb-6 rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+          No se pudo cargar el catálogo desde el backend (http://localhost:8080): {error}
+        </div>
+      )}
 
       <PropertyGrid properties={properties} isLoading={isLoading} />
     </div>

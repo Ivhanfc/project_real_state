@@ -13,6 +13,7 @@ export const EditPropertyPage: React.FC = () => {
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
     agent_id: 101,
@@ -119,6 +120,9 @@ export const EditPropertyPage: React.FC = () => {
 
       await propertyService.update(Number(id), payload)
       navigate(`/propiedades/${id}`)
+    } catch (err) {
+      // Surface backend or network errors when updating a property.
+      setError(err instanceof Error ? err.message : 'Could not update the property')
     } finally {
       setSubmitting(false)
     }
@@ -156,6 +160,11 @@ export const EditPropertyPage: React.FC = () => {
 
       <ScrollReveal variant="up" delay={120}>
         <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+              Error al actualizar la propiedad: {error}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Título de la Propiedad"

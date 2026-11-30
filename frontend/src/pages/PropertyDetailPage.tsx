@@ -32,10 +32,17 @@ export const PropertyDetailPage: React.FC = () => {
 
   useEffect(() => {
     if (id) {
-      propertyService.getById(Number(id)).then((data) => {
-        setProperty(data)
-        setLoading(false)
-      })
+      propertyService
+        .getById(Number(id))
+        .then((data) => {
+          setProperty(data)
+        })
+        .catch(() => {
+          setProperty(null)
+        })
+        .finally(() => {
+          setLoading(false)
+        })
     }
   }, [id])
 
@@ -48,6 +55,9 @@ export const PropertyDetailPage: React.FC = () => {
     try {
       await propertyService.delete(property.id)
       navigate('/propiedades')
+    } catch (err) {
+      // Notify the user if the delete RPC fails (e.g. permission or network error).
+      window.alert(err instanceof Error ? err.message : 'No se pudo eliminar la propiedad')
     } finally {
       setDeleting(false)
     }

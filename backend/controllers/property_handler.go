@@ -20,18 +20,20 @@ var (
 	ErrForbidden        = errors.New("you don't have permission to modify or delete this property")
 )
 
+// PropertyHandler exposes PropertyService gRPC methods backed by a PropertyRepository.
 type PropertyHandler struct {
 	propertyv1.UnimplementedPropertyServiceServer
 	repo repository.PropertyRepository
 }
 
+// NewPropertyHandler constructs a PropertyHandler with the given repository.
 func NewPropertyHandler(repo repository.PropertyRepository) *PropertyHandler {
 	return &PropertyHandler{
 		repo: repo,
 	}
 }
 
-// 1. ADD PROPERTY
+// AddProperty validates and stores a new property owned by the authenticated agent.
 func (h *PropertyHandler) AddProperty(
 	ctx context.Context,
 	req *propertyv1.AddPropertyRequest,
@@ -45,19 +47,7 @@ func (h *PropertyHandler) AddProperty(
 		return nil, status.Error(codes.Unauthenticated, "not authorized")
 	}
 
-	pbProp := req.GetProperty()
-
-	prop := models.Property{
-		AgentID:     agentID, 
-		Name:        pbProp.GetName(),
-		Description: pbProp.GetDescription(),
-		Address:     pbProp.GetAddress(),
-		PriceCents:  pbProp.GetPriceCents(),
-		Zone:        pbProp.GetZone(),
-		Currency:    pbProp.GetCurrency(),
-		IsAvailable: pbProp.GetIsAvailable(),
-		SizeM2:      pbProp.GetSizeM2(),
-	}
+	prop := fromProtoProperty(req.GetProperty(), agentID)
 
 	newID, err := h.repo.Add(ctx, prop)
 	if err != nil {
@@ -65,13 +55,16 @@ func (h *PropertyHandler) AddProperty(
 	}
 
 	prop.ID = newID
+	for i := range prop.PropertyImages {
+		prop.PropertyImages[i].PropertyID = newID
+	}
 
 	return &propertyv1.AddPropertyResponse{
 		Property: toProtoProperty(&prop),
 	}, nil
 }
 
-// 2. GET PROPERTY
+// GetProperty fetches a single property by ID.
 func (h *PropertyHandler) GetProperty(
 	ctx context.Context,
 	req *propertyv1.GetPropertyRequest,
@@ -93,7 +86,7 @@ func (h *PropertyHandler) GetProperty(
 	}, nil
 }
 
-// 3. UPDATE PROPERTY
+// UpdateProperty updates an existing property after checking agent ownership.
 func (h *PropertyHandler) UpdateProperty(
 	ctx context.Context,
 	req *propertyv1.UpdatePropertyRequest,
@@ -121,14 +114,8 @@ func (h *PropertyHandler) UpdateProperty(
 		return nil, status.Error(codes.PermissionDenied, ErrForbidden.Error())
 	}
 
-	updated := models.Property{
-		ID:          propertyID,
-		AgentID:     existing.AgentID,
-		Name:        pbProp.GetName(),
-		Description: pbProp.GetDescription(),
-		Address:     pbProp.GetAddress(),
-		PriceCents:  pbProp.GetPriceCents(),
-	}
+	updated := fromProtoProperty(pbProp, existing.AgentID)
+	updated.ID = propertyID
 
 	if err := h.repo.Update(ctx, updated); err != nil {
 		return nil, status.Errorf(codes.Internal, "error updating property: %v", err)
@@ -139,7 +126,7 @@ func (h *PropertyHandler) UpdateProperty(
 	}, nil
 }
 
-// 4. DELETE PROPERTY
+// DeleteProperty removes a property after verifying agent ownership.
 func (h *PropertyHandler) DeleteProperty(
 	ctx context.Context,
 	req *propertyv1.GetPropertyRequest,
@@ -173,18 +160,110 @@ func (h *PropertyHandler) DeleteProperty(
 	return wrapperspb.Bool(true), nil
 }
 
-// Helper para convertir tu modelo de dominio a mensaje Protobuf
-func toProtoProperty(p *models.Property) *propertyv1.Property {
-	return &propertyv1.Property{
-		Id:          uint64(p.ID),
-		AgentID:     strconv.FormatUint(uint64(p.AgentID), 10),
-		Name:        p.Name,
-		Description: p.Description,
-		Address:     p.Address,
-		PriceCents:  p.PriceCents,
-		// Zone:        p.Zone,
-		// Currency:    p.Currency,
-		// IsAvailable: p.IsAvailable,
-		// SizeM2:      p.SizeM2,
+// fromProtoProperty maps an incoming Protobuf Property message to the domain model.
+func fromProtoProperty(pbProp *propertyv1.Property, agentID uint) models.Property {
+	images := make([]models.PropertyImage, 0, len(pbProp.GetPropertyImage()))
+	for _, img := range pbProp.GetPropertyImage() {
+		images = append(images, models.PropertyImage{
+			ImageID:      img.GetImageID(),
+			PropertyID:   uint(img.GetPropertyID()),
+			Url:          img.GetUrl(),
+			IsCover:      img.GetIsCover(),
+			DisplayOrder: int(img.GetDisplayOrder()),
+		})
 	}
+
+	prop := models.Property{
+		ID:             uint(pbProp.GetId()),
+		AgentID:        agentID,
+		Name:           pbProp.GetName(),
+		Description:    pbProp.GetDescription(),
+		PropertyImages: images,
+		Address:        pbProp.GetAddress(),
+		Zone:           pbProp.GetZone(),
+		PriceCents:     pbProp.GetPriceCents(),
+		Currency:       pbProp.GetCurrency(),
+		IsAvailable:    pbProp.GetIsAvailable(),
+		SizeM2:         pbProp.GetSizeM2(),
+		PropertyType:   "house",
+	}
+
+	// Extract polymorphic property details from the Protobuf oneof field.
+	switch details := pbProp.GetDetails().(type) {
+	case *propertyv1.Property_House:
+		prop.PropertyType = "house"
+		if details.House != nil {
+			prop.Levels = details.House.GetLevels()
+			prop.Bedrooms = details.House.GetBedrooms()
+			prop.Bathrooms = details.House.GetBathrooms()
+		}
+	case *propertyv1.Property_Apartment:
+		prop.PropertyType = "apartment"
+		if details.Apartment != nil {
+			prop.Floor = details.Apartment.GetFloor()
+			prop.Rooms = details.Apartment.GetRooms()
+		}
+	case *propertyv1.Property_LandForSale:
+		prop.PropertyType = "land"
+		if details.LandForSale != nil {
+			prop.QuantityOfParcels = details.LandForSale.GetQuantityOfParcels()
+		}
+	}
+
+	return prop
+}
+
+// toProtoProperty converts a domain Property model into a Protobuf Property message.
+func toProtoProperty(p *models.Property) *propertyv1.Property {
+	pbImages := make([]*propertyv1.PropertyImage, 0, len(p.PropertyImages))
+	for _, img := range p.PropertyImages {
+		pbImages = append(pbImages, &propertyv1.PropertyImage{
+			ImageID:      img.ImageID,
+			PropertyID:   uint64(p.ID),
+			Url:          img.Url,
+			IsCover:      img.IsCover,
+			DisplayOrder: int32(img.DisplayOrder),
+		})
+	}
+
+	pbProp := &propertyv1.Property{
+		Id:            uint64(p.ID),
+		AgentID:       strconv.FormatUint(uint64(p.AgentID), 10),
+		Name:          p.Name,
+		Description:   p.Description,
+		PropertyImage: pbImages,
+		Address:       p.Address,
+		Zone:          p.Zone,
+		PriceCents:    p.PriceCents,
+		Currency:      p.Currency,
+		IsAvailable:   p.IsAvailable,
+		SizeM2:        p.SizeM2,
+	}
+
+	// Populate the polymorphic oneof details according to PropertyType.
+	switch p.PropertyType {
+	case "apartment":
+		pbProp.Details = &propertyv1.Property_Apartment{
+			Apartment: &propertyv1.ApartmentDetails{
+				Floor: p.Floor,
+				Rooms: p.Rooms,
+			},
+		}
+	case "land":
+		pbProp.Details = &propertyv1.Property_LandForSale{
+			LandForSale: &propertyv1.LandForSaleDetails{
+				QuantityOfParcels: p.QuantityOfParcels,
+			},
+		}
+	default:
+		pbProp.Details = &propertyv1.Property_House{
+			House: &propertyv1.HouseDetails{
+				Levels:    p.Levels,
+				Bedrooms:  p.Bedrooms,
+				Bathrooms: p.Bathrooms,
+			},
+		}
+	}
+
+	return pbProp
 }

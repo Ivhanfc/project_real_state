@@ -1,136 +1,138 @@
 import type { Property, PropertyFilterParams, CreatePropertyInput } from '@/types/property'
+import type { Property as ProtoProperty } from '../../gen/property/v1/property_pb'
+import { createPropertyClient } from '../../services/propertyClient'
+import {
+  createPropertyController,
+  type CreatePropertyInput as RpcCreatePropertyInput,
+  type PropertyDetailsInput,
+} from '../../services/propertyController'
+import { apiRequest } from './apiClient'
 
-const INITIAL_PROPERTIES: Property[] = [
-  {
-    id: 1,
-    agent_id: 101,
-    name: 'Casa Moderna con Piscina y Jardín',
-    description: 'Hermosa residencia de dos niveles ubicada en zona residencial exclusiva. Cuenta con acabados de lujo, amplia terraza y piscina privada.',
-    address: 'Av. Las Casuarinas 450',
-    zone: 'Santiago de Surco',
-    price_cents: 35000000,
-    currency: 'USD',
-    is_available: true,
-    size_m2: 280,
-    property_type: 'house',
-    levels: 2,
-    bedrooms: 4,
-    bathrooms: 4,
-    property_images: [
-      {
-        image_id: 'img-1',
-        property_id: 1,
-        url: 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80',
-        is_cover: true,
-        display_order: 1,
-      },
-    ],
-  },
-  {
-    id: 2,
-    agent_id: 102,
-    name: 'Penthouse de Lujo con Vista Panorámica',
-    description: 'Exclusivo departamento en piso 14 con vista al mar y la ciudad. Incluye ascensor directo, 3 cocheras techadas y depósito.',
-    address: 'Malecón de la Reserva 780',
-    zone: 'Miraflores',
-    price_cents: 29000000,
-    currency: 'USD',
-    is_available: true,
-    size_m2: 195,
-    property_type: 'apartment',
-    floor: 14,
-    rooms: 3,
-    property_images: [
-      {
-        image_id: 'img-2',
-        property_id: 2,
-        url: 'https://images.unsplash.com/photo-1545324418-cc1a3fa10c00?auto=format&fit=crop&w=1200&q=80',
-        is_cover: true,
-        display_order: 1,
-      },
-    ],
-  },
-  {
-    id: 3,
-    agent_id: 101,
-    name: 'Lote Residencial en Condominio Campestre',
-    description: 'Terreno completamente plano con todos los servicios habilitados (luz, agua, desagüe). Ideal para casa de campo o inversión.',
-    address: 'Fundo El Silencio Km 42',
-    zone: 'Lurín',
-    price_cents: 8500000,
-    currency: 'USD',
-    is_available: true,
-    size_m2: 500,
-    property_type: 'land',
-    quantity_of_parcels: 1,
-    property_images: [
-      {
-        image_id: 'img-3',
-        property_id: 3,
-        url: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1200&q=80',
-        is_cover: true,
-        display_order: 1,
-      },
-    ],
-  },
-  {
-    id: 4,
-    agent_id: 103,
-    name: 'Departamento Minimalista de Estreno',
-    description: 'Acogedor departamento en zona céntrica, a pasos de centros comerciales y universidades. Excelente distribución e iluminación.',
-    address: 'Calle San Martín 320',
-    zone: 'San Isidro',
-    price_cents: 18000000,
-    currency: 'USD',
-    is_available: true,
-    size_m2: 85,
-    property_type: 'apartment',
-    floor: 6,
-    rooms: 2,
-    property_images: [
-      {
-        image_id: 'img-4',
-        property_id: 4,
-        url: 'https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=1200&q=80',
-        is_cover: true,
-        display_order: 1,
-      },
-    ],
-  },
-]
+const BACKEND_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
-const STORAGE_KEY = 'kairostate_properties'
-const LEGACY_STORAGE_KEY = 'real_state_properties'
+// Default agent header used in local development until full JWT auth is added.
+const DEFAULT_AGENT_ID = '101'
 
-function getStoredProperties(): Property[] {
-  let data = localStorage.getItem(STORAGE_KEY)
-  if (!data) {
-    const legacyData = localStorage.getItem(LEGACY_STORAGE_KEY)
-    if (legacyData) {
-      localStorage.setItem(STORAGE_KEY, legacyData)
-      localStorage.removeItem(LEGACY_STORAGE_KEY)
-      data = legacyData
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_PROPERTIES))
-      return INITIAL_PROPERTIES
+// Instantiate the gRPC-Web client and controller pointing at the Go backend (:8080).
+const rpcClient = createPropertyClient({
+  baseUrl: BACKEND_BASE_URL,
+  useGrpcWeb: true,
+  headers: {
+    'x-agent-id': DEFAULT_AGENT_ID,
+  },
+})
+
+const propertyController = createPropertyController(rpcClient)
+
+// Map a Protobuf Property message returned by gRPC-Web into the frontend Property union type.
+function fromProtoProperty(pb: ProtoProperty): Property {
+  const id = Number(pb.id)
+  const base = {
+    id,
+    agent_id: Number(pb.agentID) || Number(DEFAULT_AGENT_ID),
+    name: pb.name,
+    description: pb.description,
+    address: pb.address,
+    zone: pb.zone,
+    price_cents: Number(pb.priceCents),
+    currency: pb.currency || 'USD',
+    is_available: pb.isAvailable,
+    size_m2: pb.sizeM2,
+    property_images: (pb.propertyImage || []).map((img, index) => ({
+      image_id: img.imageID || `img-${id}-${index}`,
+      property_id: Number(img.propertyID) || id,
+      url: img.url,
+      is_cover: img.isCover,
+      display_order: img.displayOrder,
+    })),
+  }
+
+  if (pb.details?.case === 'apartment') {
+    return {
+      ...base,
+      property_type: 'apartment',
+      floor: pb.details.value.floor,
+      rooms: pb.details.value.rooms,
     }
   }
-  try {
-    return JSON.parse(data)
-  } catch {
-    return INITIAL_PROPERTIES
+
+  if (pb.details?.case === 'landForSale') {
+    return {
+      ...base,
+      property_type: 'land',
+      quantity_of_parcels: pb.details.value.quantityOfParcels,
+    }
+  }
+
+  return {
+    ...base,
+    property_type: 'house',
+    levels: pb.details?.case === 'house' ? pb.details.value.levels : 0,
+    bedrooms: pb.details?.case === 'house' ? pb.details.value.bedrooms : 0,
+    bathrooms: pb.details?.case === 'house' ? pb.details.value.bathrooms : 0,
   }
 }
 
-function saveProperties(properties: Property[]): void {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(properties))
+// Convert frontend form payload into the RPC controller input expected by gRPC-Web.
+function toRpcInput(input: CreatePropertyInput): RpcCreatePropertyInput {
+  let details: PropertyDetailsInput
+
+  if (input.property_type === 'apartment') {
+    details = {
+      kind: 'apartment',
+      floor: input.floor ?? 0,
+      rooms: input.rooms ?? 0,
+    }
+  } else if (input.property_type === 'land') {
+    details = {
+      kind: 'land_for_sale',
+      quantityOfParcels: input.quantity_of_parcels ?? 0,
+    }
+  } else {
+    details = {
+      kind: 'house',
+      levels: input.levels ?? 0,
+      bedrooms: input.bedrooms ?? 0,
+      bathrooms: input.bathrooms ?? 0,
+    }
+  }
+
+  return {
+    name: input.name,
+    description: input.description,
+    address: input.address,
+    zone: input.zone,
+    priceCents: BigInt(Math.round(input.price_cents)),
+    currency: input.currency || 'USD',
+    isAvailable: input.is_available,
+    sizeM2: input.size_m2,
+    propertyImage: (input.property_images || []).map((img) => ({
+      imageID: img.image_id,
+      propertyID: BigInt(img.property_id || 0),
+      url: img.url,
+      isCover: img.is_cover,
+      displayOrder: img.display_order,
+    })),
+    details,
+  }
+}
+
+// Normalize raw JSON records returned by GET /api/properties so every field has safe defaults.
+function normalizeRestProperty(raw: Property): Property {
+  return {
+    ...raw,
+    currency: raw.currency || 'USD',
+    zone: raw.zone || '',
+    property_type: raw.property_type || 'house',
+    property_images: Array.isArray(raw.property_images) ? raw.property_images : [],
+  } as Property
 }
 
 export const propertyService = {
+  // Fetch all properties from the Go REST endpoint and apply client-side catalog filters.
   async getAll(filters?: PropertyFilterParams): Promise<Property[]> {
-    // Simulo la latencia de red para emular la consulta al backend
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    let list = getStoredProperties()
+    const rawList = await apiRequest<Property[]>('/api/properties')
+    let list = (rawList || []).map(normalizeRestProperty)
 
     if (filters?.search) {
       const q = filters.search.toLowerCase()
@@ -151,61 +153,54 @@ export const propertyService = {
     }
 
     if (filters?.max_price) {
-      list = list.filter((p) => p.price_cents <= (filters.max_price! * 100))
+      list = list.filter((p) => p.price_cents <= filters.max_price! * 100)
     }
 
     return list
   },
 
+  // Fetch a single property by ID via gRPC-Web (PropertyService.GetProperty).
   async getById(id: number): Promise<Property | null> {
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    const list = getStoredProperties()
-    return list.find((p) => p.id === id) || null
+    const res = await propertyController.handleGetProperty(BigInt(id))
+    if (!res.ok || !res.data) {
+      return null
+    }
+    return fromProtoProperty(res.data)
   },
 
+  // Persist a new property in MariaDB via gRPC-Web (PropertyService.AddProperty).
   async create(propertyData: CreatePropertyInput): Promise<Property> {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    const list = getStoredProperties()
-    const newProperty: Property = {
-      ...propertyData,
-      id: Date.now(),
-    } as Property
-    list.unshift(newProperty)
-    saveProperties(list)
-    return newProperty
+    const res = await propertyController.handleAddProperty(toRpcInput(propertyData))
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to create property')
+    }
+    return fromProtoProperty(res.data)
   },
 
+  // Update an existing property in MariaDB via gRPC-Web (PropertyService.UpdateProperty).
   async update(id: number, propertyData: CreatePropertyInput): Promise<Property> {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    const list = getStoredProperties()
-    const index = list.findIndex((p) => p.id === id)
-    if (index === -1) {
-      throw new Error(`Inmueble con id ${id} no encontrado`)
+    const res = await propertyController.handleUpdateProperty({
+      id: BigInt(id),
+      ...toRpcInput(propertyData),
+    })
+    if (!res.ok || !res.data) {
+      throw new Error(res.error || 'Failed to update property')
     }
-
-    const updatedProperty: Property = {
-      ...propertyData,
-      id,
-    } as Property
-
-    list[index] = updatedProperty
-    saveProperties(list)
-    return updatedProperty
+    return fromProtoProperty(res.data)
   },
 
+  // Delete a property from MariaDB via gRPC-Web (PropertyService.DeleteProperty).
   async delete(id: number): Promise<boolean> {
-    await new Promise((resolve) => setTimeout(resolve, 150))
-    const list = getStoredProperties()
-    const filtered = list.filter((p) => p.id !== id)
-    if (filtered.length === list.length) {
-      return false
+    const res = await propertyController.handleDeleteProperty(BigInt(id))
+    if (!res.ok) {
+      throw new Error(res.error || 'Failed to delete property')
     }
-    saveProperties(filtered)
-    return true
+    return Boolean(res.data)
   },
 
+  // Return unique non-empty zones present in the database for catalog filtering.
   async getAvailableZones(): Promise<string[]> {
-    const list = getStoredProperties()
-    return Array.from(new Set(list.map((p) => p.zone)))
+    const list = await this.getAll()
+    return Array.from(new Set(list.map((p) => p.zone).filter(Boolean)))
   },
 }

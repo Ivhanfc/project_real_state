@@ -9,12 +9,22 @@ import { ArrowRight, Search } from 'lucide-react'
 export const HomePage: React.FC = () => {
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    propertyService.getAll().then((data) => {
-      setProperties(data.slice(0, 3))
-      setLoading(false)
-    })
+    // Load featured properties from the backend and handle connection failures gracefully.
+    propertyService
+      .getAll()
+      .then((data) => {
+        setProperties(data.slice(0, 3))
+        setError(null)
+      })
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Could not connect to the backend server')
+      })
+      .finally(() => {
+        setLoading(false)
+      })
   }, [])
 
   return (
@@ -65,6 +75,12 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
         </ScrollReveal>
+
+        {error && (
+          <div className="mb-6 rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+            No se pudo conectar con el servidor backend (http://localhost:8080): {error}
+          </div>
+        )}
 
         <PropertyGrid properties={properties} isLoading={loading} />
       </section>
