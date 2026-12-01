@@ -1,5 +1,6 @@
 import React from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useAuth } from '@/context/AuthContext'
 import { LoginBackdrop } from './components/LoginBackdrop'
 import { LoginShowcase } from './components/LoginShowcase'
 import { LoginCard } from './components/LoginCard'
@@ -7,6 +8,11 @@ import { LoginCard } from './components/LoginCard'
 // Standalone split-glass login window
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate()
+  const { isAuthenticated, isLoading } = useAuth()
+
+  if (!isLoading && isAuthenticated) {
+    return <Navigate to="/inicio" replace />
+  }
 
   return (
     <div className="relative min-h-screen flex items-center justify-center px-4 py-8 sm:px-6 bg-[#e6e6eb] text-[#1d1d1f] overflow-hidden">

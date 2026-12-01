@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { Building2, PlusCircle } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Building2, PlusCircle, LogOut } from 'lucide-react'
+import { useAuth } from '@/context/AuthContext'
 
 export const Navbar: React.FC = () => {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { account, isAgent, logout } = useAuth()
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
@@ -17,6 +20,11 @@ export const Navbar: React.FC = () => {
     { name: 'Inicio', path: '/inicio' },
     { name: 'Catálogo', path: '/propiedades' },
   ]
+
+  const handleLogout = () => {
+    logout()
+    navigate('/login')
+  }
 
   return (
     <header
@@ -54,13 +62,38 @@ export const Navbar: React.FC = () => {
             )
           })}
 
-          <Link
-            to="/nueva-propiedad"
-            className="ml-2 inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-white px-4 py-1.5 rounded-xl text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-md hover:-translate-y-[1px] active:scale-[0.97] active:translate-y-0"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span className="hidden sm:inline">Publicar</span>
-          </Link>
+          {isAgent && (
+            <Link
+              to="/nueva-propiedad"
+              className="ml-1 inline-flex items-center gap-1.5 bg-zinc-900 hover:bg-zinc-800 text-white px-4 py-1.5 rounded-xl text-sm font-medium transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-md hover:-translate-y-[1px] active:scale-[0.97] active:translate-y-0"
+            >
+              <PlusCircle className="w-4 h-4" />
+              <span className="hidden sm:inline">Publicar</span>
+            </Link>
+          )}
+
+          {account && (
+            <div className="ml-2 pl-2 border-l border-black/[0.08] flex items-center gap-2">
+              <div className="hidden md:flex flex-col items-end leading-tight">
+                <span className="text-xs font-semibold text-zinc-800">
+                  {account.first_name} {account.last_name}
+                </span>
+                <span className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+                  {isAgent ? 'Agente' : 'Usuario'}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Cerrar sesión"
+                aria-label="Cerrar sesión"
+                className="p-2 rounded-xl text-zinc-600 hover:text-zinc-950 hover:bg-black/[0.06] transition-all duration-200 cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
         </nav>
       </div>
     </header>

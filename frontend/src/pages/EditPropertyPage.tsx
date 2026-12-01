@@ -6,17 +6,19 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { useAuth } from '@/context/AuthContext'
 import { Building2, ArrowLeft } from 'lucide-react'
 
 export const EditPropertyPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { account } = useAuth()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
-    agent_id: 101,
+    agent_id: account?.user_id ?? 0,
     name: '',
     description: '',
     address: '',
@@ -42,6 +44,10 @@ export const EditPropertyPage: React.FC = () => {
         navigate('/propiedades')
         return
       }
+      if (account && prop.agent_id !== account.user_id) {
+        navigate(`/propiedades/${id}`)
+        return
+      }
 
       setFormData({
         agent_id: prop.agent_id,
@@ -64,7 +70,7 @@ export const EditPropertyPage: React.FC = () => {
       })
       setLoading(false)
     })
-  }, [id, navigate])
+  }, [id, navigate, account])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

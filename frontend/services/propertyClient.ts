@@ -7,6 +7,7 @@ export type PropertyRpcClient = Client<typeof PropertyService>;
 export interface PropertyClientOptions {
   baseUrl: string;
   headers?: Record<string, string>;
+  getHeaders?: () => Record<string, string>;
   useGrpcWeb?: boolean;
 }
 
@@ -17,6 +18,13 @@ export function createPropertyClient(options: PropertyClientOptions) {
     if (options.headers) {
       for (const [key, value] of Object.entries(options.headers)) {
         req.header.set(key, value);
+      }
+    }
+    if (options.getHeaders) {
+      for (const [key, value] of Object.entries(options.getHeaders())) {
+        if (value) {
+          req.header.set(key, value);
+        }
       }
     }
     return await next(req);

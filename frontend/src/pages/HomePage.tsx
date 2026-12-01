@@ -4,27 +4,39 @@ import type { Property } from '@/types/property'
 import { propertyService } from '@/services/propertyService'
 import { PropertyGrid } from '@/components/properties/PropertyGrid'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { useAuth } from '@/context/AuthContext'
 import { ArrowRight, Search } from 'lucide-react'
 
 export const HomePage: React.FC = () => {
+  const { isAgent } = useAuth()
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let cancelled = false
+
     // Load featured properties from the backend and handle connection failures gracefully.
     propertyService
       .getAll()
       .then((data) => {
+        if (cancelled) return
         setProperties(data.slice(0, 3))
         setError(null)
       })
       .catch((err) => {
+        if (cancelled) return
         setError(err instanceof Error ? err.message : 'Could not connect to the backend server')
       })
       .finally(() => {
-        setLoading(false)
+        if (!cancelled) {
+          setLoading(false)
+        }
       })
+
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   return (
@@ -54,12 +66,14 @@ export const HomePage: React.FC = () => {
                   <Search className="w-4 h-4" />
                   Explorar Catálogo
                 </Link>
-                <Link
-                  to="/nueva-propiedad"
-                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-white/25 hover:border-white/40 backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
-                >
-                  Publicar Inmueble
-                </Link>
+                {isAgent && (
+                  <Link
+                    to="/nueva-propiedad"
+                    className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-white/25 hover:border-white/40 backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
+                  >
+                    Publicar Inmueble
+                  </Link>
+                )}
               </div>
             </div>
           </div>

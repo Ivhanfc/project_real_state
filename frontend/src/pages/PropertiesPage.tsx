@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import type { Property, PropertyFilterParams } from '@/types/property'
 import { propertyService } from '@/services/propertyService'
 import { PropertyGrid } from '@/components/properties/PropertyGrid'
@@ -6,8 +6,7 @@ import { PropertyFilters } from '@/components/properties/PropertyFilters'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
 
 export const PropertiesPage: React.FC = () => {
-  const [properties, setProperties] = useState<Property[]>([])
-  const [zones, setZones] = useState<string[]>([])
+  const [allProperties, setAllProperties] = useState<Property[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [filters, setFilters] = useState<PropertyFilterParams>({
@@ -17,28 +16,63 @@ export const PropertiesPage: React.FC = () => {
   })
 
   useEffect(() => {
-    propertyService
-      .getAvailableZones()
-      .then(setZones)
-      .catch(() => setZones([]))
-  }, [])
+    let cancelled = false
 
-  useEffect(() => {
-    setIsLoading(true)
     propertyService
-      .getAll(filters)
+      .getAll()
       .then((data) => {
-        setProperties(data)
+        if (cancelled) return
+        setAllProperties(data)
         setError(null)
       })
       .catch((err) => {
-        setProperties([])
+        if (cancelled) return
+        setAllProperties([])
         setError(err instanceof Error ? err.message : 'Could not connect to the backend server')
       })
       .finally(() => {
-        setIsLoading(false)
+        if (!cancelled) {
+          setIsLoading(false)
+        }
       })
-  }, [filters])
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const zones = useMemo(
+    () => Array.from(new Set(allProperties.map((p) => p.zone).filter(Boolean))),
+    [allProperties]
+  )
+
+  const filteredProperties = useMemo(() => {
+    let list = allProperties
+
+    if (filters.search) {
+      const q = filters.search.toLowerCase()
+      list = list.filter(
+        (p) =>
+          p.name.toLowerCase().includes(q) ||
+          p.address.toLowerCase().includes(q) ||
+          p.zone.toLowerCase().includes(q)
+      )
+    }
+
+    if (filters.zone && filters.zone !== 'all') {
+      list = list.filter((p) => p.zone.toLowerCase() === filters.zone?.toLowerCase())
+    }
+
+    if (filters.property_type && filters.property_type !== 'all') {
+      list = list.filter((p) => p.property_type === filters.property_type)
+    }
+
+    if (filters.max_price) {
+      list = list.filter((p) => p.price_cents <= filters.max_price! * 100)
+    }
+
+    return list
+  }, [allProperties, filters])
 
   const handleReset = () => {
     setFilters({ search: '', zone: 'all', property_type: 'all' })
@@ -65,8 +99,11 @@ export const PropertiesPage: React.FC = () => {
       </ScrollReveal>
 
       <ScrollReveal variant="fade" delay={140}>
-        <div className="mb-5 text-xs font-semibold text-zinc-500 tracking-wide uppercase">
-          {properties.length} {properties.length === 1 ? 'inmueble encontrado' : 'inmuebles encontrados'}
+        <div className="mb-5 min-h-[1rem] text-xs font-semibold text-zinc-500 tracking-wide uppercase">
+          {!isLoading &&
+            `${filteredProperties.length} ${
+              filteredProperties.length === 1 ? 'inmueble encontrado' : 'inmuebles encontrados'
+            }`}
         </div>
       </ScrollReveal>
 
@@ -76,7 +113,7 @@ export const PropertiesPage: React.FC = () => {
         </div>
       )}
 
-      <PropertyGrid properties={properties} isLoading={isLoading} />
+      <PropertyGrid properties={filteredProperties} isLoading={isLoading} />
     </div>
   )
 }

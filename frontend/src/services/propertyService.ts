@@ -7,18 +7,18 @@ import {
   type PropertyDetailsInput,
 } from '../../services/propertyController'
 import { apiRequest } from './apiClient'
+import { authService } from './authService'
 
 const BACKEND_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
 
-// Default agent header used in local development until full JWT auth is added.
-const DEFAULT_AGENT_ID = '101'
-
-// Instantiate the gRPC-Web client and controller pointing at the Go backend (:8080).
+// Instantiate the gRPC-Web client and controller pointing at the Go backend (:8080),
+// attaching the logged-in user's Bearer token dynamically on every RPC call.
 const rpcClient = createPropertyClient({
   baseUrl: BACKEND_BASE_URL,
   useGrpcWeb: true,
-  headers: {
-    'x-agent-id': DEFAULT_AGENT_ID,
+  getHeaders: (): Record<string, string> => {
+    const token = authService.getToken()
+    return token ? { Authorization: `Bearer ${token}` } : {}
   },
 })
 
@@ -29,7 +29,7 @@ function fromProtoProperty(pb: ProtoProperty): Property {
   const id = Number(pb.id)
   const base = {
     id,
-    agent_id: Number(pb.agentID) || Number(DEFAULT_AGENT_ID),
+    agent_id: Number(pb.agentID) || 0,
     name: pb.name,
     description: pb.description,
     address: pb.address,

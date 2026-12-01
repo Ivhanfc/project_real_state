@@ -18,7 +18,20 @@ import (
 var (
 	ErrPropertyNotFound = errors.New("property not found")
 	ErrForbidden        = errors.New("you don't have permission to modify or delete this property")
+	ErrAgentOnly        = errors.New("only agents can publish, edit, or delete properties")
 )
+
+// requireAgentID extracts the verified agent ID from context, rejecting unauthenticated
+// callers with Unauthenticated and non-agent users with PermissionDenied.
+func requireAgentID(ctx context.Context) (uint, error) {
+	if agentID, ok := ctx.Value("agentID").(uint); ok && agentID > 0 {
+		return agentID, nil
+	}
+	if userID, ok := ctx.Value("userID").(uint); ok && userID > 0 {
+		return 0, status.Error(codes.PermissionDenied, ErrAgentOnly.Error())
+	}
+	return 0, status.Error(codes.Unauthenticated, "not authorized")
+}
 
 // PropertyHandler exposes PropertyService gRPC methods backed by a PropertyRepository.
 type PropertyHandler struct {
@@ -42,9 +55,9 @@ func (h *PropertyHandler) AddProperty(
 		return nil, status.Error(codes.InvalidArgument, "property data is required")
 	}
 
-	agentID, ok := ctx.Value("agentID").(uint)
-	if !ok || agentID == 0 {
-		return nil, status.Error(codes.Unauthenticated, "not authorized")
+	agentID, err := requireAgentID(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	prop := fromProtoProperty(req.GetProperty(), agentID)
@@ -95,9 +108,9 @@ func (h *PropertyHandler) UpdateProperty(
 		return nil, status.Error(codes.InvalidArgument, "property and valid id are required")
 	}
 
-	requesterAgentID, ok := ctx.Value("agentID").(uint)
-	if !ok || requesterAgentID == 0 {
-		return nil, status.Error(codes.Unauthenticated, "not authorized")
+	requesterAgentID, err := requireAgentID(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	pbProp := req.GetProperty()
@@ -135,9 +148,9 @@ func (h *PropertyHandler) DeleteProperty(
 		return nil, status.Error(codes.InvalidArgument, "property id is required")
 	}
 
-	requesterAgentID, ok := ctx.Value("agentID").(uint)
-	if !ok || requesterAgentID == 0 {
-		return nil, status.Error(codes.Unauthenticated, "not authorized")
+	requesterAgentID, err := requireAgentID(ctx)
+	if err != nil {
+		return nil, err
 	}
 
 	propertyID := uint(req.GetId())

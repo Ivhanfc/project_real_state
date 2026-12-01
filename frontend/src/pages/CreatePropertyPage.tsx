@@ -6,10 +6,12 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { useAuth } from '@/context/AuthContext'
 import { Building2, ArrowLeft } from 'lucide-react'
 
 export const CreatePropertyPage: React.FC = () => {
   const navigate = useNavigate()
+  const { account } = useAuth()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -38,7 +40,7 @@ export const CreatePropertyPage: React.FC = () => {
 
     try {
       const baseData = {
-        agent_id: 101,
+        agent_id: account?.user_id ?? 0,
         name: formData.name,
         description: formData.description,
         address: formData.address,
