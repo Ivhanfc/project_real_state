@@ -6,11 +6,14 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { useAuth } from '@/context/AuthContext'
 import { Building2, ArrowLeft } from 'lucide-react'
 
 export const CreatePropertyPage: React.FC = () => {
   const navigate = useNavigate()
+  const { account } = useAuth()
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
     name: '',
@@ -33,10 +36,11 @@ export const CreatePropertyPage: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setSubmitting(true)
+    setError(null)
 
     try {
       const baseData = {
-        agent_id: 101,
+        agent_id: account?.user_id ?? 0,
         name: formData.name,
         description: formData.description,
         address: formData.address,
@@ -83,6 +87,9 @@ export const CreatePropertyPage: React.FC = () => {
 
       const newProperty = await propertyService.create(payload)
       navigate(`/propiedades/${newProperty.id}`)
+    } catch (err) {
+      // Surface backend or network errors to the user instead of failing silently.
+      setError(err instanceof Error ? err.message : 'Could not publish the property')
     } finally {
       setSubmitting(false)
     }
@@ -114,6 +121,11 @@ export const CreatePropertyPage: React.FC = () => {
 
       <ScrollReveal variant="up" delay={120}>
         <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+              Error al publicar la propiedad: {error}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Título de la Propiedad"

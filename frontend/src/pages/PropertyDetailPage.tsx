@@ -1,7 +1,10 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import type { Property } from '@/types/property'
+import type { LeadDetail, PropertyInterestSummary, PublicAgentInfo } from '@/types/user'
 import { propertyService } from '@/services/propertyService'
+import { authService } from '@/services/authService'
+import { useAuth } from '@/context/AuthContext'
 import { formatPrice, formatArea, formatPropertyType } from '@/utils/formatters'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -20,27 +23,100 @@ import {
   CheckCircle2,
   Pencil,
   Trash2,
+  Briefcase,
+  Eye,
+  MessageSquare,
+  Flame,
+  Users,
 } from 'lucide-react'
 
 export const PropertyDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { account, isAgent, isUser } = useAuth()
+
   const [property, setProperty] = useState<Property | null>(null)
+  const [agent, setAgent] = useState<PublicAgentInfo | null>(null)
+  const [leads, setLeads] = useState<LeadDetail[]>([])
+  const [interestSummary, setInterestSummary] = useState<PropertyInterestSummary | null>(null)
   const [loading, setLoading] = useState(true)
+  const [contactMessage, setContactMessage] = useState(
+    'Hola, estoy interesado en esta propiedad y me gustaría solicitar una visita.'
+  )
+  const [contactSubmitting, setContactSubmitting] = useState(false)
+  const [contactError, setContactError] = useState<string | null>(null)
   const [contacted, setContacted] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const trackedPropertyRef = useRef<number | null>(null)
 
   useEffect(() => {
-    if (id) {
-      propertyService.getById(Number(id)).then((data) => {
+    if (!id) return
+    let cancelled = false
+
+    propertyService
+      .getById(Number(id))
+      .then(async (data) => {
+        if (cancelled) return
         setProperty(data)
-        setLoading(false)
+        if (data?.agent_id) {
+          const agentProfile = await authService.getAgentById(data.agent_id)
+          if (!cancelled) {
+            setAgent(agentProfile)
+          }
+        }
       })
+      .catch(() => {
+        if (!cancelled) {
+          setProperty(null)
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false)
+        }
+      })
+
+    return () => {
+      cancelled = true
     }
   }, [id])
 
+  const canManageProperty = Boolean(isAgent && account && property && account.user_id === property.agent_id)
+
+  // Track property view/click automatically for regular users to calculate Lead interest_level.
+  useEffect(() => {
+    if (!isUser || !property) return
+    if (trackedPropertyRef.current === property.id) return
+    trackedPropertyRef.current = property.id
+    void authService.recordPropertyView(property.id)
+  }, [isUser, property])
+
+  // Load leads and interest metrics for the owning agent.
+  useEffect(() => {
+    if (!canManageProperty || !property) return
+    let cancelled = false
+
+    authService
+      .getAgentLeads(property.id)
+      .then((res) => {
+        if (cancelled) return
+        setLeads(res.leads || [])
+        setInterestSummary(res.summary || null)
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setLeads([])
+          setInterestSummary(null)
+        }
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [canManageProperty, property])
+
   const handleDelete = async () => {
-    if (!property) return
+    if (!property || !canManageProperty) return
     const confirmed = window.confirm(`¿Seguro que deseas eliminar "${property.name}"?`)
     if (!confirmed) return
 
@@ -48,8 +124,26 @@ export const PropertyDetailPage: React.FC = () => {
     try {
       await propertyService.delete(property.id)
       navigate('/propiedades')
+    } catch (err) {
+      window.alert(err instanceof Error ? err.message : 'No se pudo eliminar la propiedad')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!property || !isUser) return
+    setContactSubmitting(true)
+    setContactError(null)
+
+    try {
+      await authService.sendContactRequest(property.id, contactMessage)
+      setContacted(true)
+    } catch (err) {
+      setContactError(err instanceof Error ? err.message : 'No se pudo enviar tu solicitud')
+    } finally {
+      setContactSubmitting(false)
     }
   }
 
@@ -84,6 +178,17 @@ export const PropertyDetailPage: React.FC = () => {
     property.property_images[0]?.url ||
     'https://images.unsplash.com/photo-1560518883-ce09059eeffa?auto=format&fit=crop&w=1200&q=80'
 
+  const agentFullName = agent ? `${agent.first_name} ${agent.last_name}`.trim() : 'Agente no disponible'
+  const agentInitials = agent
+    ? `${agent.first_name.charAt(0)}${agent.last_name.charAt(0)}`.toUpperCase() || 'AG'
+    : '--'
+
+  const tierStyles = (tier: LeadDetail['interest_tier']) => {
+    if (tier === 'Alto') return 'bg-emerald-500/15 text-emerald-700 border-emerald-300'
+    if (tier === 'Medio') return 'bg-amber-500/15 text-amber-700 border-amber-300'
+    return 'bg-zinc-200/80 text-zinc-700 border-zinc-300'
+  }
+
   return (
     <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
       <ScrollReveal variant="fade">
@@ -96,24 +201,26 @@ export const PropertyDetailPage: React.FC = () => {
             Volver al catálogo
           </Link>
 
-          <div className="flex items-center gap-2">
-            <Link to={`/propiedades/${property.id}/editar`}>
-              <Button variant="outline" size="sm" className="gap-1.5">
-                <Pencil className="w-3.5 h-3.5 text-zinc-600" />
-                Editar
+          {canManageProperty && (
+            <div className="flex items-center gap-2">
+              <Link to={`/propiedades/${property.id}/editar`}>
+                <Button variant="outline" size="sm" className="gap-1.5">
+                  <Pencil className="w-3.5 h-3.5 text-zinc-600" />
+                  Editar
+                </Button>
+              </Link>
+              <Button
+                variant="danger"
+                size="sm"
+                className="gap-1.5"
+                onClick={handleDelete}
+                disabled={deleting}
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                {deleting ? 'Eliminando...' : 'Eliminar'}
               </Button>
-            </Link>
-            <Button
-              variant="danger"
-              size="sm"
-              className="gap-1.5"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              {deleting ? 'Eliminando...' : 'Eliminar'}
-            </Button>
-          </div>
+            </div>
+          )}
         </div>
       </ScrollReveal>
 
@@ -222,9 +329,106 @@ export const PropertyDetailPage: React.FC = () => {
               </p>
             </div>
           </ScrollReveal>
+
+          {/* Lead & interest management dashboard visible only to the owning agent */}
+          {canManageProperty && (
+            <ScrollReveal variant="up" delay={210}>
+              <div className="glass-panel rounded-3xl p-6 sm:p-8 space-y-5">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-bold text-[#1d1d1f] flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-zinc-800" />
+                      Leads y Niveles de Interés
+                    </h3>
+                    <p className="text-xs text-zinc-500 mt-0.5">
+                      Calculado automáticamente según usuarios que vieron/clickearon la propiedad y solicitudes de contacto.
+                    </p>
+                  </div>
+                </div>
+
+                {interestSummary && (
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="p-3.5 rounded-2xl glass-panel-muted">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                        <Users className="w-3 h-3" /> Interesados
+                      </span>
+                      <div className="text-xl font-bold text-[#1d1d1f] mt-1">
+                        {interestSummary.unique_interested_users}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl glass-panel-muted">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                        <Eye className="w-3 h-3" /> Vistas / Clics
+                      </span>
+                      <div className="text-xl font-bold text-[#1d1d1f] mt-1">
+                        {interestSummary.total_views}
+                      </div>
+                    </div>
+                    <div className="p-3.5 rounded-2xl glass-panel-muted">
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-zinc-500 flex items-center gap-1">
+                        <MessageSquare className="w-3 h-3" /> Solicitudes
+                      </span>
+                      <div className="text-xl font-bold text-[#1d1d1f] mt-1">
+                        {interestSummary.total_contact_requests}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {leads.length === 0 ? (
+                  <p className="text-xs text-zinc-500 py-4 text-center border border-dashed border-zinc-300 rounded-2xl">
+                    Aún no hay usuarios que hayan visto o solicitado contacto por esta propiedad.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {leads.map((lead) => (
+                      <div
+                        key={lead.lead_id}
+                        className="p-4 rounded-2xl bg-white/75 border border-black/[0.06] space-y-2"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-sm font-semibold text-[#1d1d1f]">
+                              {lead.user_name}{' '}
+                              <span className="text-[11px] font-normal text-zinc-400">
+                                (ID #{lead.user_id})
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-zinc-500">{lead.source_lead}</p>
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold px-2.5 py-1 rounded-full border ${tierStyles(
+                              lead.interest_tier
+                            )}`}
+                          >
+                            Interés {lead.interest_tier} ({Math.round(lead.interest_level)}%)
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-4 text-[11px] text-zinc-500">
+                          <span className="inline-flex items-center gap-1">
+                            <Eye className="w-3 h-3" /> {lead.views_count} vista(s)
+                          </span>
+                          <span className="inline-flex items-center gap-1">
+                            <MessageSquare className="w-3 h-3" /> {lead.contact_count} solicitud(es)
+                          </span>
+                        </div>
+
+                        {lead.last_message && (
+                          <p className="text-xs text-zinc-700 bg-zinc-100/80 rounded-xl px-3 py-2">
+                            “{lead.last_message}”
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </ScrollReveal>
+          )}
         </div>
 
-        <div>
+        <aside>
           <ScrollReveal variant="up" delay={120}>
             <div className="glass-panel-dark rounded-3xl p-6 sticky top-24 text-white space-y-6">
               <div>
@@ -236,47 +440,97 @@ export const PropertyDetailPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="p-4 rounded-2xl bg-white/[0.08] border border-white/10 backdrop-blur-md transition-colors duration-300 hover:bg-white/[0.11]">
-                <span className="text-xs font-semibold text-zinc-300 block mb-3">Agente KairoState</span>
-                <div className="flex items-center gap-3">
-                  <div className="w-11 h-11 rounded-2xl bg-white text-zinc-900 font-bold flex items-center justify-center text-sm shadow-sm">
-                    KS
+              {agent ? (
+                <div className="p-4 rounded-2xl bg-white/[0.08] border border-white/10 backdrop-blur-md transition-colors duration-300 hover:bg-white/[0.11]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-semibold text-zinc-300">Agente Vendedor</span>
+                    <span className="text-[10px] font-medium uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-zinc-200">
+                      {agent.type}
+                    </span>
                   </div>
-                  <div>
-                    <h4 className="text-sm font-semibold text-white">Agente #{property.agent_id}</h4>
-                    <p className="text-xs text-zinc-400">Licencia: KS-{property.agent_id}409</p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-11 h-11 rounded-2xl bg-white text-zinc-900 font-bold flex items-center justify-center text-sm shadow-sm">
+                      {agentInitials}
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-white">{agentFullName}</h4>
+                      <p className="text-xs text-zinc-400">Licencia: {agent.license_number}</p>
+                    </div>
                   </div>
-                </div>
 
-                <div className="mt-4 pt-4 border-t border-white/10 text-xs text-zinc-300 space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Phone className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>+51 987 654 321</span>
+                  <div className="mt-4 pt-4 border-t border-white/10 text-xs text-zinc-300 space-y-2">
+                    {agent.phone && (
+                      <div className="flex items-center gap-2">
+                        <Phone className="w-3.5 h-3.5 text-zinc-400" />
+                        <span>{agent.phone}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center gap-2">
+                      <Mail className="w-3.5 h-3.5 text-zinc-400" />
+                      <span className="truncate">{agent.email}</span>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Mail className="w-3.5 h-3.5 text-zinc-400" />
-                    <span>contacto.agente@kairostate.com</span>
-                  </div>
-                </div>
-              </div>
-
-              {contacted ? (
-                <div className="p-3.5 bg-white/15 border border-white/20 rounded-xl text-white text-xs flex items-center gap-2.5 backdrop-blur-md animate-panel-enter">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-                  <span>¡Mensaje enviado con éxito! El agente te responderá pronto.</span>
                 </div>
               ) : (
-                <button
-                  type="button"
-                  className="w-full py-3 px-4 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm cursor-pointer transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0"
-                  onClick={() => setContacted(true)}
-                >
-                  Contactar Agente / Solicitar Visita
-                </button>
+                <div className="p-4 rounded-2xl bg-white/[0.06] border border-white/10 text-xs text-zinc-400">
+                  Información del agente no disponible para esta publicación.
+                </div>
+              )}
+
+              {/* Only regular users see the contact / request visit box */}
+              {isUser && agent && (
+                contacted ? (
+                  <div className="p-3.5 bg-white/15 border border-white/20 rounded-xl text-white text-xs flex items-center gap-2.5 backdrop-blur-md animate-panel-enter">
+                    <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                    <span>¡Solicitud enviada con éxito! {agentFullName} recibirá tus datos y se pondrá en contacto contigo.</span>
+                  </div>
+                ) : (
+                  <form onSubmit={handleContactSubmit} className="space-y-3">
+                    <div>
+                      <label htmlFor="visit-message" className="block text-[11px] font-medium text-zinc-300 mb-1.5">
+                        Mensaje para {agentFullName}
+                      </label>
+                      <textarea
+                        id="visit-message"
+                        rows={3}
+                        value={contactMessage}
+                        onChange={(e) => setContactMessage(e.target.value)}
+                        className="w-full rounded-xl bg-white/10 border border-white/15 px-3 py-2 text-xs text-white placeholder-zinc-400 focus:outline-none focus:border-white/40 focus:bg-white/15 transition-colors resize-none"
+                        placeholder="Indica horarios disponibles o consultas sobre el inmueble..."
+                      />
+                    </div>
+
+                    {contactError && (
+                      <p className="text-xs text-red-300 bg-red-500/15 border border-red-400/30 rounded-xl px-3 py-2">
+                        {contactError}
+                      </p>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={contactSubmitting}
+                      className="w-full py-3 px-4 rounded-xl bg-white hover:bg-zinc-100 disabled:opacity-60 text-zinc-900 font-semibold text-sm cursor-pointer transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0"
+                    >
+                      {contactSubmitting ? 'Enviando solicitud...' : 'Contactar Agente / Solicitar Visita'}
+                    </button>
+                  </form>
+                )
+              )}
+
+              {/* Agents manage properties rather than requesting buyer visits */}
+              {isAgent && (
+                <div className="p-3.5 bg-white/[0.08] border border-white/15 rounded-xl text-zinc-200 text-xs flex items-center gap-2.5">
+                  <Briefcase className="w-4 h-4 shrink-0 text-zinc-300" />
+                  <span>
+                    {canManageProperty
+                      ? 'Esta propiedad pertenece a tu cartera. Revisa abajo los leads e interés de los usuarios.'
+                      : 'Vista de agente: solo los usuarios compradores solicitan visitas.'}
+                  </span>
+                </div>
               )}
             </div>
           </ScrollReveal>
-        </div>
+        </aside>
       </div>
     </div>
   )

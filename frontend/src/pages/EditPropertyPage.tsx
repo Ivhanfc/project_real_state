@@ -6,16 +6,19 @@ import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { useAuth } from '@/context/AuthContext'
 import { Building2, ArrowLeft } from 'lucide-react'
 
 export const EditPropertyPage: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { account } = useAuth()
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState<string | null>(null)
 
   const [formData, setFormData] = useState({
-    agent_id: 101,
+    agent_id: account?.user_id ?? 0,
     name: '',
     description: '',
     address: '',
@@ -41,6 +44,10 @@ export const EditPropertyPage: React.FC = () => {
         navigate('/propiedades')
         return
       }
+      if (account && prop.agent_id !== account.user_id) {
+        navigate(`/propiedades/${id}`)
+        return
+      }
 
       setFormData({
         agent_id: prop.agent_id,
@@ -63,7 +70,7 @@ export const EditPropertyPage: React.FC = () => {
       })
       setLoading(false)
     })
-  }, [id, navigate])
+  }, [id, navigate, account])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -119,6 +126,9 @@ export const EditPropertyPage: React.FC = () => {
 
       await propertyService.update(Number(id), payload)
       navigate(`/propiedades/${id}`)
+    } catch (err) {
+      // Surface backend or network errors when updating a property.
+      setError(err instanceof Error ? err.message : 'Could not update the property')
     } finally {
       setSubmitting(false)
     }
@@ -156,6 +166,11 @@ export const EditPropertyPage: React.FC = () => {
 
       <ScrollReveal variant="up" delay={120}>
         <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
+              Error al actualizar la propiedad: {error}
+            </div>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Input
               label="Título de la Propiedad"
