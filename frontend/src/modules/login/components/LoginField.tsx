@@ -17,7 +17,7 @@ export const LoginField: React.FC<LoginFieldProps> = ({
   const inputId = id ?? label.toLowerCase().replace(/\s+/g, '-')
 
   return (
-    <div className="group space-y-1.5">
+    <div className="group space-y-1">
       <label
         htmlFor={inputId}
         className="block text-[11px] font-normal tracking-wide text-zinc-500 transition-colors duration-200 group-focus-within:text-zinc-900"
@@ -29,17 +29,17 @@ export const LoginField: React.FC<LoginFieldProps> = ({
         <input
           id={inputId}
           className={cn(
-            'w-full rounded-2xl bg-white/65 px-4 py-3 text-[15px] font-light text-[#1d1d1f] placeholder-zinc-400/90',
+            'w-full rounded-2xl bg-white/70 px-3.5 py-2.5 text-sm font-light text-[#1d1d1f] placeholder-zinc-400/90',
             'border border-black/[0.08] backdrop-blur-md field-smooth',
-            'hover:bg-white/80 hover:border-black/[0.14]',
-            'focus:bg-white/95 focus:border-zinc-900/70 focus:outline-none focus:ring-4 focus:ring-zinc-900/[0.07]',
-            trailing && 'pr-11',
+            'hover:bg-white/85 hover:border-black/[0.14]',
+            'focus:bg-white focus:border-zinc-900/70 focus:outline-none focus:ring-4 focus:ring-zinc-900/[0.07] focus:-translate-y-[0.5px]',
+            trailing && 'pr-10',
             className
           )}
           {...props}
         />
         {trailing && (
-          <div className="absolute inset-y-0 right-3 flex items-center">{trailing}</div>
+          <div className="absolute inset-y-0 right-2.5 flex items-center">{trailing}</div>
         )}
       </div>
     </div>

@@ -4,6 +4,7 @@ import type { Property } from '@/types/property'
 import { propertyService } from '@/services/propertyService'
 import { PropertyGrid } from '@/components/properties/PropertyGrid'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { SmoothImage } from '@/components/ui/SmoothImage'
 import { useAuth } from '@/context/AuthContext'
 import { ArrowRight, Search } from 'lucide-react'
 
@@ -43,11 +44,13 @@ export const HomePage: React.FC = () => {
     <div className="space-y-14 py-8">
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal variant="scale" duration={800}>
-          <div className="relative rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.22)]">
-            <img
+          <div className="relative rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.22)] bg-zinc-900 group">
+            <SmoothImage
               src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=80"
               alt="Arquitectura residencial minimalista"
-              className="absolute inset-0 w-full h-full object-cover scale-105 select-none pointer-events-none"
+              wrapperClassName="absolute inset-0 w-full h-full pointer-events-none select-none"
+              placeholderClassName="from-zinc-800 via-zinc-900 to-zinc-800"
+              className="w-full h-full object-cover scale-105 group-hover:scale-[1.08]"
             />
             <div className="relative z-10 rounded-3xl bg-zinc-950/45 backdrop-blur-md backdrop-saturate-150 border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] p-10 sm:p-16 text-center">
               <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white mb-5 drop-shadow-sm">

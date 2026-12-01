@@ -17,7 +17,7 @@ export const PropertyFilters: React.FC<PropertyFiltersProps> = ({
   onReset,
 }) => {
   return (
-    <div className="glass-panel-muted rounded-2xl p-4 sm:p-5 mb-8">
+    <div className="glass-panel-muted rounded-2xl p-4 sm:p-5 mb-8 hover:shadow-[0_12px_30px_rgba(0,0,0,0.06)]">
       <div className="grid grid-cols-1 md:grid-cols-4 gap-3.5 items-end">
         <div className="group">
           <label className="block text-xs font-semibold text-zinc-700 mb-1.5 transition-colors duration-200 group-focus-within:text-zinc-950">
