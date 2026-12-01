@@ -10,7 +10,7 @@ export const Footer: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-4 text-xs text-zinc-500 text-center">
           <Link
-            to="/"
+            to="/inicio"
             className="inline-flex items-center gap-2 text-zinc-800 hover:text-zinc-950 transition-colors duration-200 group"
           >
             <Building2 className="w-4 h-4 text-zinc-700 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-110" />

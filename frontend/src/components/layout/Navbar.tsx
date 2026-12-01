@@ -14,7 +14,7 @@ export const Navbar: React.FC = () => {
   }, [])
 
   const navLinks = [
-    { name: 'Inicio', path: '/' },
+    { name: 'Inicio', path: '/inicio' },
     { name: 'Catálogo', path: '/propiedades' },
   ]
 
@@ -27,7 +27,7 @@ export const Navbar: React.FC = () => {
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-        <Link to="/" className="flex items-center gap-2.5 font-semibold text-lg text-[#1d1d1f] group">
+        <Link to="/inicio" className="flex items-center gap-2.5 font-semibold text-lg text-[#1d1d1f] group">
           <div className="w-9 h-9 rounded-xl bg-zinc-900 flex items-center justify-center text-white shadow-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:bg-zinc-800 group-hover:scale-105 group-active:scale-95">
             <Building2 className="w-4 h-4 transition-transform duration-300 group-hover:scale-105" />
           </div>
