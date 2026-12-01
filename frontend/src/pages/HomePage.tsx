@@ -31,29 +31,36 @@ export const HomePage: React.FC = () => {
     <div className="space-y-14 py-8">
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <ScrollReveal variant="scale" duration={800}>
-          <div className="relative rounded-3xl glass-panel-dark p-10 sm:p-16 text-center overflow-hidden">
-            <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white mb-5">
-              Gestión Inteligente de Propiedades
-            </h1>
+          <div className="relative rounded-3xl overflow-hidden shadow-[0_16px_40px_rgba(0,0,0,0.22)]">
+            <img
+              src="https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=1600&q=80"
+              alt="Arquitectura residencial minimalista"
+              className="absolute inset-0 w-full h-full object-cover scale-105 select-none pointer-events-none"
+            />
+            <div className="relative z-10 rounded-3xl bg-zinc-950/45 backdrop-blur-md backdrop-saturate-150 border border-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,0.2)] p-10 sm:p-16 text-center">
+              <h1 className="text-4xl sm:text-6xl font-bold tracking-tight text-white mb-5 drop-shadow-sm">
+                Gestión Inteligente de Propiedades
+              </h1>
 
-            <p className="text-zinc-300 text-base sm:text-lg max-w-2xl mx-auto mb-9 font-normal leading-relaxed">
-              Publica y vende tu inmueble con facilidad en KairoState.
-            </p>
+              <p className="text-zinc-200 text-base sm:text-lg max-w-2xl mx-auto mb-9 font-normal leading-relaxed">
+                Publica y vende tu inmueble con facilidad en KairoState.
+              </p>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
-              <Link
-                to="/propiedades"
-                className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
-              >
-                <Search className="w-4 h-4" />
-                Explorar Catálogo
-              </Link>
-              <Link
-                to="/nueva-propiedad"
-                className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white/12 hover:bg-white/22 text-white font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-white/20 hover:border-white/35 backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
-              >
-                Publicar Inmueble
-              </Link>
+              <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+                <Link
+                  to="/propiedades"
+                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white hover:bg-zinc-100 text-zinc-900 font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] shadow-sm hover:shadow-lg hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
+                >
+                  <Search className="w-4 h-4" />
+                  Explorar Catálogo
+                </Link>
+                <Link
+                  to="/nueva-propiedad"
+                  className="w-full sm:w-auto px-7 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white font-semibold text-sm transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] border border-white/25 hover:border-white/40 backdrop-blur-md hover:-translate-y-0.5 active:scale-[0.97] active:translate-y-0 flex items-center justify-center gap-2"
+                >
+                  Publicar Inmueble
+                </Link>
+              </div>
             </div>
           </div>
         </ScrollReveal>

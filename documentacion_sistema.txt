@@ -1,0 +1,268 @@
+DOCUMENTACIÓN TÉCNICA Y ARQUITECTURA DEL SISTEMA — KAIROSTATE
+
+1. VISIÓN GENERAL Y CÓMO FUNCIONA EL SISTEMA
+KairoState (project_real_state) es una aplicación web diseñada para la gestión y
+publicación de inmuebles, orientada tanto a personas que buscan una propiedad
+como a agentes inmobiliarios que administran su cartera.
+
+El funcionamiento del sistema sigue un flujo muy natural desde el punto de vista
+del usuario. Al ingresar a la plataforma, se carga una aplicación web de una
+sola página (SPA) envuelta en una estructura fija compuesta por una barra de
+navegación superior, el área central de contenido y un pie de página. Desde la
+pantalla de inicio se presentan las propiedades destacadas y accesos rápidos
+para explorar el catálogo o publicar un nuevo inmueble.
+
+Dentro del catálogo, el usuario puede buscar propiedades por texto libre
+(nombre, dirección o zona), filtrar por distrito o elegir el tipo de inmueble
+que le interesa: casa, departamento o terreno. Al entrar al detalle de una
+propiedad, el sistema adapta la información mostrada según su naturaleza: en una
+casa muestra habitaciones, baños y niveles; en un departamento indica el piso y
+la cantidad de ambientes; y en un terreno señala el número de parcelas
+habilitadas. Desde esa misma vista se muestra el precio formateado, la
+disponibilidad, los datos del agente asignado, la opción para solicitar una
+visita y las acciones de edición o eliminación del registro.
+
+De forma similar, los formularios de creación y edición de propiedades reaccionan
+dinámicamente al tipo de inmueble seleccionado, mostrando solo los campos
+técnicos que corresponden y guardando el precio en centavos (enteros) para
+evitar errores de redondeo propios de los números decimales en operaciones
+monetarias.
+
+A nivel interno, el sistema está diseñado para que el frontend y el backend se
+comuniquen mediante contratos estrictos definidos con Protocol Buffers (gRPC).
+El servidor en Go expone operaciones CRUD (consultar, crear, actualizar y
+eliminar propiedades), valida los datos recibidos, verifica que el agente que
+solicita una modificación o eliminación sea el propietario del registro y delega
+el almacenamiento a un adaptador SQL conectado a la base de datos relacional.
+
+Nota sobre el estado actual de integración: el backend en Go, los contratos
+Protobuf, el adaptador de base de datos MariaDB/MySQL y el cliente ConnectRPC /
+gRPC-Web en el frontend ya se encuentran implementados en el repositorio. Sin
+embargo, como etapa de transición y prototipado rápido de la interfaz, las
+pantallas actuales del frontend consumen temporalmente un servicio local
+respaldado por el almacenamiento del navegador (localStorage) con propiedades de
+ejemplo, listo para ser sustituido por el cliente gRPC-Web una vez completada
+la autenticación y el listado paginado desde el servidor.
+
+
+2. TECNOLOGÍAS, LENGUAJES Y FRAMEWORKS UTILIZADOS
+--------------------------------------------------------------------------------
+
+2.1 Frontend
+- Lenguajes: TypeScript (tipado estático fuerte sobre JavaScript moderno), HTML5
+  y CSS3.
+- Librería de interfaz: React 19 (react y react-dom), encargado de construir la
+  interfaz reactiva basada en componentes funcionales y hooks.
+- Enrutamiento: React Router DOM 7, que gestiona la navegación del lado del
+  cliente sin recargar la página completa (rutas de inicio, catálogo, detalle,
+  creación y edición, con redirección de rutas desconocidas).
+- Estilos y diseño visual: Tailwind CSS v4 (integrado directamente con el plugin
+  @tailwindcss/vite), complementado con las utilidades clsx y tailwind-merge
+  para componer clases de forma segura. Sobre esta base se construye una
+  estética tipo glassmorphism (paneles translúcidos con desenfoque de fondo) y
+  un sistema de animaciones al hacer scroll basado en IntersectionObserver.
+- Iconografía: Lucide React, que aporta iconos vectoriales ligeros y coherentes.
+- Empaquetado, ejecución y calidad de código: Vite 8 como servidor de desarrollo
+  y empaquetador de producción, Bun como gestor de paquetes/entorno rápido y
+  Oxlint para análisis estático y revisión de código.
+- Cliente RPC: @connectrpc/connect, @connectrpc/connect-web y
+  @bufbuild/protobuf, configurados para comunicarse con el servidor Go mediante
+  gRPC-Web o Connect usando código TypeScript generado automáticamente.
+
+2.2 Capa de Contratos y Comunicación
+- Protocol Buffers (proto3): archivo contracts/proto/property/v1/property.proto
+  que define de manera neutral al lenguaje las entidades (Property,
+  PropertyImage y detalles polimórficos mediante oneof para casas, departamentos
+  y terrenos), las peticiones, las respuestas (incluyendo FieldMask para
+  actualizaciones parciales) y los métodos del servicio PropertyService.
+- Buf v2 (buf.yaml y buf.gen.yaml): herramienta encargada de validar y generar
+  automáticamente los stubs y tipos tanto para Go (contracts/gen) como para
+  TypeScript (frontend/gen), garantizando que frontend y backend compartan
+  siempre el mismo contrato.
+- gRPC y gRPC-Web: el servidor expone gRPC nativo sobre TCP en el puerto 50051
+  (ideal para comunicación interna entre servicios o herramientas de prueba con
+  gRPC Reflection) y envuelve ese mismo servidor con improbable-eng/grpc-web
+  sobre HTTP en el puerto 8080 para que los navegadores web puedan consumirlo.
+- Go Workspaces (go.work): coordina localmente los módulos de backend y
+  contracts dentro del mismo repositorio.
+
+2.3 Backend
+- Lenguaje: Go (versión 1.27), elegido por su rendimiento compilado, bajo
+  consumo de memoria, tipado estricto y manejo nativo de concurrencia mediante
+  goroutines.
+- Enfoque de frameworks y librerías: fiel a la filosofía de Go, el backend no
+  depende de un framework monolítico pesado; en su lugar combina la biblioteca
+  estándar (net, net/http, database/sql, context) con librerías especializadas y
+  enfocadas:
+  * google.golang.org/grpc y google.golang.org/protobuf para el servidor RPC y
+    la serialización binaria.
+  * github.com/improbable-eng/grpc-web para el puente HTTP/CORS hacia el
+    navegador.
+  * github.com/go-sql-driver/mysql como controlador de conexión SQL.
+  * github.com/joho/godotenv para la carga de credenciales desde archivos .env.
+
+2.4 Base de Datos e Infraestructura
+- Motor de base de datos: MariaDB (totalmente compatible con el protocolo y el
+  driver de MySQL), configurada con la base de datos "realstate" en el puerto
+  3306.
+- Acceso a datos: consultas SQL directas y parametrizadas con placeholders (?)
+  mediante database/sql, lo cual ofrece control total sobre el rendimiento y
+  protege contra inyecciones SQL.
+- Contenerización: Docker Compose (backend/docker-compose.yaml) levanta el
+  servidor de base de datos en un contenedor aislado con reinicio automático y
+  un volumen persistente (mariadb_data) para no perder información al reiniciar.
+
+
+3. ARQUITECTURA DEL SISTEMA
+--------------------------------------------------------------------------------
+El sistema no sigue un patrón MVC monolítico tradicional (donde el servidor
+procesa datos y devuelve vistas HTML renderizadas). En su lugar, la arquitectura
+adecuada para este proyecto —y que ya se refleja en gran medida en su estructura
+actual— es una:
+
+  ARQUITECTURA CLIENTE-SERVIDOR DESACOPLADA ORIENTADA POR CONTRATOS
+  (Contract-First), CON ARQUITECTURA HEXAGONAL (PUERTOS Y ADAPTADORES) EN EL
+  BACKEND Y ARQUITECTURA MODULAR BASADA EN COMPONENTES EN EL FRONTEND.
+
+A continuación se detalla cómo se organiza esta arquitectura en cada parte del
+sistema:
+
+3.1 Arquitectura General (Cliente-Servidor + Contract-First)
+El frontend y el backend operan como aplicaciones completamente independientes
+unidas por un contrato formal en Protocol Buffers (contracts/proto). Esto
+permite que ambos lados evolucionen por separado sin ambigüedades: cualquier
+cambio en la estructura de una propiedad se declara en el archivo .proto y se
+regenera de forma sincronizada para Go y TypeScript.
+
+3.2 Backend: Arquitectura Hexagonal (Puertos y Adaptadores) con Patrón
+    Repositorio e Inyección de Dependencias
+La organización del backend en Go responde de forma natural a la Arquitectura
+Hexagonal:
+- Núcleo / Dominio (models/): define las entidades del negocio (Property, House,
+  Apartment, LandForSale, PropertyImage, User, Agent y Lead) sin depender de la
+  base de datos ni del protocolo de red.
+- Puertos (repository/): declara interfaces puras como PropertyRepository, que
+  establecen qué operaciones de persistencia necesita el sistema sin especificar
+  cómo se ejecutan.
+- Adaptadores de salida / Infraestructura (external/mysql/): implementan los
+  puertos del dominio. Por ejemplo, PropertyAdapter cumple la interfaz
+  PropertyRepository traduciendo cada operación a consultas SQL sobre MariaDB.
+- Adaptadores de entrada (controllers/): PropertyHandler recibe las peticiones
+  gRPC, valida entradas y permisos, convierte mensajes Protobuf en modelos de
+  dominio y llama al puerto de repositorio inyectado.
+- Raíz de composición (cmd/main.go): inicializa la conexión a base de datos,
+  crea el adaptador SQL, lo inyecta en el handler gRPC y levanta tanto el
+  servidor gRPC nativo como el servidor HTTP gRPC-Web.
+
+Consolidación recomendada para terminar de pulir esta arquitectura:
+Para que la Arquitectura Hexagonal quede completamente madura conforme el
+proyecto crezca, conviene incorporar una capa intermedia de Casos de Uso /
+Servicios de Aplicación (por ejemplo, backend/services/ o backend/usecases/)
+entre controllers y repository. De ese modo, el handler gRPC se encargaría
+únicamente de recibir y responder mensajes de red, mientras que todas las reglas
+de negocio (validaciones complejas, autorización por agente, gestión de imágenes
+o auditoría) vivirían aisladas en la capa de aplicación, listas para reutilizar
+y probar con tests unitarios sin depender de gRPC ni de SQL.
+
+3.3 Frontend: Arquitectura Modular Basada en Componentes y Servicios (SPA)
+El frontend está organizado por responsabilidades claras dentro de frontend/src:
+- pages/: vistas completas asociadas a cada ruta (HomePage, PropertiesPage,
+  PropertyDetailPage, CreatePropertyPage, EditPropertyPage).
+- components/: dividido en piezas estructurales (layout/), componentes de
+  dominio inmobiliario (properties/) y controles genéricos reutilizables (ui/).
+- services/: capa de abstracción de acceso a datos que aísla a los componentes
+  visuales del origen real de la información.
+- types/ y utils/: contratos de tipos en TypeScript y funciones auxiliares
+  puras (formateo de monedas, áreas, etiquetas y combinación de clases CSS).
+
+Como mejora organizativa en esta capa, conviene unificar los archivos del
+cliente RPC (actualmente ubicados en frontend/services/) dentro de
+frontend/src/services/ y retirar los restos de la plantilla inicial de Bun que
+ya no se usan con Vite, manteniendo una única fuente de acceso a datos para toda
+la interfaz.
+
+
+4. MAQUETACIÓN SEMÁNTICA Y ACCESIBILIDAD
+La interfaz de KairoState muestra una base cuidada de HTML5 semántico y buenas
+prácticas de experiencia de usuario:
+
+Aspectos bien logrados:
+- Documento base configurado correctamente con <!doctype html>, idioma explícito
+  lang="es" y etiqueta viewport para adaptación móvil.
+- Uso claro de regiones semánticas principales: <header> y <nav> en la barra de
+  navegación, <main> envolviendo dinámicamente cada página dentro de MainLayout,
+  <section> para dividir bloques temáticos en la portada y <footer> para el
+  cierre institucional.
+- Jerarquía coherente de encabezados (<h1> para el título principal de cada
+  vista, <h2> para subtítulos de sección y <h3>/<h4> para tarjetas y bloques
+  secundarios), lo que favorece tanto la lectura estructurada como el SEO.
+- Formularios construidos con etiquetas nativas (<form>, <label>, <input>,
+  <select>, <textarea> y <button>) con atributos de validación (required, min,
+  type="number") y asociación automática entre label y campo mediante htmlFor e
+  id en los componentes Input y Select.
+- Imágenes con atributo descriptivo alt vinculado al nombre de la propiedad y
+  carga diferida (loading="lazy") en las tarjetas del catálogo para mejorar el
+  rendimiento.
+- Atención a la accesibilidad y al confort visual: el sistema de animaciones
+  respeta la preferencia del sistema operativo "prefers-reduced-motion: reduce",
+  desactivando transiciones de movimiento cuando el usuario lo requiere, y marca
+  separadores puramente decorativos con aria-hidden="true".
+
+Oportunidades concretas para fortalecer aún más la semántica:
+- Utilizar <article> como contenedor raíz de cada tarjeta de propiedad
+  (PropertyCard) y del bloque principal en el detalle del inmueble, ya que cada
+  propiedad constituye una unidad de contenido independiente.
+- Emplear <aside> para la columna lateral de precio y contacto del agente en la
+  vista de detalle (PropertyDetailPage).
+- Completar los atributos htmlFor e id en los controles de PropertyFilters y en
+  el campo <textarea> de descripción de los formularios de creación y edición,
+  así como añadir aria-label en botones o enlaces donde aporte contexto extra a
+  lectores de pantalla.
+
+
+5. POSIBILIDAD DE ESCALABILIDAD
+El sistema posee un potencial de escalabilidad muy favorable gracias a las
+decisiones técnicas sobre las que se apoya, aunque también presenta tareas
+pendientes lógicas de un proyecto en fase de crecimiento.
+
+5.1 Fortalezas que impulsan la escalabilidad
+- Desacoplamiento total entre cliente y servidor: el frontend se compila a
+  archivos estáticos mediante Vite y puede distribuirse globalmente a través de
+  un CDN sin sobrecargar el servidor de aplicaciones.
+- Rendimiento del backend en Go: al compilar a un binario nativo y gestionar
+  miles de solicitudes concurrentes con bajo uso de memoria, el backend puede
+  escalar tanto verticalmente como horizontalmente (múltiples instancias detrás
+  de un balanceador de carga) con costos operativos reducidos.
+- Eficiencia de gRPC y Protocol Buffers: la serialización binaria consume menos
+  ancho de banda y CPU que el texto JSON tradicional, y el versionado del
+  paquete (property.v1) facilita evolucionar la API sin romper clientes
+  existentes o futuros (por ejemplo, una aplicación móvil nativa en iOS/Android
+  que consuma el mismo contrato).
+- Facilidad para evolucionar a microservicios: si el negocio crece (módulo de
+  usuarios/agentes, gestión de leads, pagos, notificaciones o búsqueda
+  avanzada), el enfoque contract-first con Buf y gRPC permite separar nuevos
+  servicios de forma limpia.
+- Persistencia intercambiable: gracias a la interfaz PropertyRepository, se
+  pueden introducir capas de caché (como Redis), réplicas de lectura en la base
+  de datos o migrar de motor SQL sin alterar la lógica principal del backend.
+
+5.2 Pasos necesarios para escalar a un entorno de producción real
+- Completar la integración del frontend con el backend gRPC-Web, reemplazando el
+  almacenamiento temporal en localStorage.
+- Incorporar un método RPC dedicado para listar propiedades con filtros y
+  paginación directamente en la base de datos (evitando traer todos los
+  registros a memoria).
+- Implementar un sistema completo de autenticación y autorización (por ejemplo,
+  tokens JWT validados mediante un interceptor de gRPC que inyecte el agentID
+  real en el contexto de cada petición).
+- Completar el esquema relacional con migraciones versionadas para persistir
+  todas las entidades y campos ya definidos en los modelos y en el archivo
+  .proto (zona, moneda, disponibilidad, área en m², imágenes múltiples, detalles
+  de casa/departamento/terreno y tabla de usuarios/agentes).
+- Gestionar las imágenes de las propiedades mediante un almacenamiento de
+  objetos en la nube (como S3 o Cloudflare R2) con optimización de tamaño, en
+  lugar de depender solo de URLs externas.
+- Endurecer la seguridad en producción: restringir CORS a los dominios
+  autorizados (en lugar de aceptar cualquier origen), habilitar HTTPS/TLS,
+  configurar pool de conexiones y tiempos de espera en MariaDB, e incorporar
+  pruebas automatizadas y observabilidad (logs estructurados y métricas).

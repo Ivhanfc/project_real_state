@@ -20,7 +20,7 @@ export const Navbar: React.FC = () => {
 
   return (
     <header
-      className={`sticky top-0 z-50 backdrop-blur-md backdrop-saturate-125 border-b transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+      className={`sticky top-0 z-50 backdrop-blur-sm backdrop-saturate-125 border-b transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         scrolled
           ? 'bg-white/75 border-black/[0.09] shadow-[0_8px_28px_rgba(0,0,0,0.06)]'
           : 'bg-white/60 border-black/[0.06] shadow-[0_2px_12px_rgba(0,0,0,0.02)]'
