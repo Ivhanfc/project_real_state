@@ -4,6 +4,7 @@ import type { Property } from '@/types/property'
 import { formatPrice, formatArea, formatPropertyType } from '@/utils/formatters'
 import { Card } from '@/components/ui/Card'
 import { Badge } from '@/components/ui/Badge'
+import { SmoothImage } from '@/components/ui/SmoothImage'
 import { Bed, Bath, Maximize2, MapPin, Building, Home, Layers, ArrowUpRight } from 'lucide-react'
 
 export interface PropertyCardProps {
@@ -24,16 +25,17 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property }) => {
 
   return (
     <Card hover className="flex flex-col h-full group">
-      <div className="relative aspect-video w-full overflow-hidden bg-zinc-200">
-        <img
+      <div className="relative aspect-video w-full overflow-hidden bg-zinc-200/80">
+        <SmoothImage
           src={coverImage}
           alt={property.name}
-          className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          wrapperClassName="h-full w-full"
+          className="h-full w-full object-cover group-hover:scale-105"
           loading="lazy"
         />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-black/15 pointer-events-none transition-opacity duration-500 group-hover:opacity-90" />
 
-        <div className="absolute top-3 left-3 flex gap-1.5">
+        <div className="absolute top-3 left-3 flex gap-1.5 transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-0.5">
           <Badge variant="default" className="bg-zinc-900/75 text-white border-white/15 backdrop-blur-xl gap-1">
             {typeIcon}
             {formatPropertyType(property.property_type)}

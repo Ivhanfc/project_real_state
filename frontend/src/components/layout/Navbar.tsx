@@ -88,9 +88,9 @@ export const Navbar: React.FC = () => {
                 onClick={handleLogout}
                 title="Cerrar sesión"
                 aria-label="Cerrar sesión"
-                className="p-2 rounded-xl text-zinc-600 hover:text-zinc-950 hover:bg-black/[0.06] transition-all duration-200 cursor-pointer"
+                className="group p-2 rounded-xl text-zinc-600 hover:text-zinc-950 hover:bg-black/[0.06] active:scale-95 transition-all duration-200 cursor-pointer"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
               </button>
             </div>
           )}

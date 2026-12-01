@@ -19,7 +19,8 @@
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   transition: box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
     background-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-panel-muted {
@@ -39,6 +40,8 @@
   -webkit-backdrop-filter: blur(20px) saturate(165%);
   border: 1px solid rgba(255, 255, 255, 0.14);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transition: box-shadow 0.35s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.35s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .glass-card {
@@ -51,10 +54,10 @@
 
 /* Apple-style frosted modal sheet */
 .glass-window {
-  background: rgba(255, 255, 255, 0.66);
+  background: rgba(255, 255, 255, 0.68);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.85);
   box-shadow:
     0 24px 64px rgba(0, 0, 0, 0.09),
     0 2px 10px rgba(0, 0, 0, 0.04),
@@ -70,13 +73,13 @@
 }
 
 .scroll-reveal[data-variant="up"] {
-  transform: translate3d(0, 28px, 0) scale(0.985);
-  filter: blur(4px);
+  transform: translate3d(0, 24px, 0) scale(0.988);
+  filter: blur(3px);
 }
 
 .scroll-reveal[data-variant="scale"] {
-  transform: translate3d(0, 18px, 0) scale(0.965);
-  filter: blur(4px);
+  transform: translate3d(0, 16px, 0) scale(0.97);
+  filter: blur(3px);
 }
 
 .scroll-reveal[data-variant="fade"] {
@@ -85,12 +88,12 @@
 }
 
 .scroll-reveal[data-variant="left"] {
-  transform: translate3d(-24px, 0, 0);
+  transform: translate3d(-22px, 0, 0);
   filter: blur(3px);
 }
 
 .scroll-reveal[data-variant="right"] {
-  transform: translate3d(24px, 0, 0);
+  transform: translate3d(22px, 0, 0);
   filter: blur(3px);
 }
 
@@ -116,7 +119,110 @@
 }
 
 .animate-panel-enter {
-  animation: panelEnter 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: panelEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Crisp route / page transition */
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Editorial copy cross-fade when toggling auth modes */
+@keyframes copySwap {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-copy-swap {
+  animation: copySwap 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Subtle ambient orb drift */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(18px, -16px, 0) scale(1.04);
+  }
+}
+
+@keyframes floatSlower {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-20px, 14px, 0) scale(0.97);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 18s ease-in-out infinite;
+}
+
+.animate-float-slower {
+  animation: floatSlower 24s ease-in-out infinite;
+}
+
+/* Smooth GPU-friendly CSS Grid accordion for expanding/collapsing form sections */
+.collapse-grid {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.collapse-grid[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  pointer-events: auto;
+}
+
+.collapse-grid-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Subtle scrollbar for compact modal sheets on short viewports */
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(0, 0, 0, 0.14) transparent;
+}
+
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 5px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  background-color: rgba(0, 0, 0, 0.14);
+  border-radius: 9999px;
 }
 
 /* Smooth input/field base transition */
@@ -146,7 +252,15 @@
     will-change: auto !important;
   }
 
-  .animate-panel-enter {
+  .animate-panel-enter,
+  .animate-page-enter,
+  .animate-copy-swap,
+  .animate-float-slow,
+  .animate-float-slower {
     animation: none !important;
+  }
+
+  .collapse-grid {
+    transition: none !important;
   }
 }

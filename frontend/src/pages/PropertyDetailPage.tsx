@@ -9,6 +9,7 @@ import { formatPrice, formatArea, formatPropertyType } from '@/utils/formatters'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
+import { SmoothImage } from '@/components/ui/SmoothImage'
 import {
   ArrowLeft,
   MapPin,
@@ -227,11 +228,12 @@ export const PropertyDetailPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <div className="lg:col-span-2 space-y-6">
           <ScrollReveal variant="scale" duration={750}>
-            <div className="rounded-3xl overflow-hidden glass-card aspect-video relative group">
-              <img
+            <div className="rounded-3xl overflow-hidden glass-card aspect-video relative group bg-zinc-200/80">
+              <SmoothImage
                 src={coverImage}
                 alt={property.name}
-                className="w-full h-full object-cover transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.03]"
+                wrapperClassName="w-full h-full"
+                className="w-full h-full object-cover group-hover:scale-[1.03]"
               />
             </div>
           </ScrollReveal>
@@ -381,10 +383,11 @@ export const PropertyDetailPage: React.FC = () => {
                   </p>
                 ) : (
                   <div className="space-y-3">
-                    {leads.map((lead) => (
+                    {leads.map((lead, idx) => (
                       <div
                         key={lead.lead_id}
-                        className="p-4 rounded-2xl bg-white/75 border border-black/[0.06] space-y-2"
+                        style={{ animationDelay: `${Math.min(idx * 60, 300)}ms` }}
+                        className="p-4 rounded-2xl bg-white/75 border border-black/[0.06] space-y-2 animate-panel-enter transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] hover:bg-white/95 hover:shadow-md hover:-translate-y-0.5"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>

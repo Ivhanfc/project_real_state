@@ -4,18 +4,26 @@ import { LoginField } from './LoginField'
 import { useAuth } from '@/context/AuthContext'
 import type { UserRole } from '@/types/user'
 
+export type AuthMode = 'login' | 'register'
+
 export interface LoginCardProps {
+  mode: AuthMode
+  role: UserRole
+  onModeChange: (mode: AuthMode) => void
+  onRoleChange: (role: UserRole) => void
   onNext: () => void
 }
 
-type AuthMode = 'login' | 'register'
-
-// Apple-style login and registration panel connected to backend users/agents auth
-export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
+// Apple-style login and registration panel with sliding controls and smooth height accordions
+export const LoginCard: React.FC<LoginCardProps> = ({
+  mode,
+  role,
+  onModeChange,
+  onRoleChange,
+  onNext,
+}) => {
   const { login, register } = useAuth()
 
-  const [mode, setMode] = useState<AuthMode>('login')
-  const [role, setRole] = useState<UserRole>('user')
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,8 +36,11 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
   const [licenseNumber, setLicenseNumber] = useState('')
   const [agentType, setAgentType] = useState('Residencial')
 
+  const isRegister = mode === 'register'
+  const isAgentRegister = isRegister && role === 'agent'
+
   const switchMode = (nextMode: AuthMode) => {
-    setMode(nextMode)
+    onModeChange(nextMode)
     setError(null)
   }
 
@@ -63,40 +74,46 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
 
   return (
     <section
-      aria-label={mode === 'login' ? 'Inicio de sesión' : 'Registro de cuenta'}
-      className="flex flex-col justify-between px-6 py-8 sm:px-10 sm:py-9 lg:px-12"
+      aria-label={isRegister ? 'Registro de cuenta' : 'Inicio de sesión'}
+      className="flex flex-col justify-between md:h-full md:overflow-y-auto scrollbar-subtle px-6 py-6 sm:px-9 sm:py-7 lg:px-11"
     >
       <div className="my-auto">
-        {/* Brand header */}
-        <div className="mb-6">
-          <div className="w-11 h-11 rounded-2xl bg-zinc-900/95 flex items-center justify-center text-white shadow-[0_8px_20px_rgba(0,0,0,0.14)] ring-1 ring-white/20 mb-5">
-            <Building2 className="w-5 h-5 stroke-[1.6]" />
+        {/* Brand header with smooth copy transition */}
+        <div className="mb-5">
+          <div className="w-10 h-10 rounded-2xl bg-zinc-900/95 flex items-center justify-center text-white shadow-[0_8px_20px_rgba(0,0,0,0.14)] ring-1 ring-white/20 mb-4 transition-transform duration-300 hover:scale-105">
+            <Building2 className="w-4.5 h-4.5 stroke-[1.6]" />
           </div>
 
-          <p className="text-[11px] font-light tracking-[0.22em] uppercase text-zinc-500 mb-1.5">
-            {mode === 'login' ? 'Bienvenido' : 'Nueva cuenta'}
-          </p>
+          <div key={mode} className="animate-copy-swap">
+            <p className="text-[11px] font-light tracking-[0.22em] uppercase text-zinc-500 mb-1">
+              {isRegister ? 'Nueva cuenta' : 'Bienvenido'}
+            </p>
 
-          <h1 className="text-[28px] leading-tight font-light tracking-[-0.025em] text-[#1d1d1f]">
-            {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
-          </h1>
+            <h1 className="text-[26px] leading-tight font-light tracking-[-0.025em] text-[#1d1d1f]">
+              {isRegister ? 'Crear cuenta' : 'Iniciar sesión'}
+            </h1>
 
-          <p className="mt-1.5 text-sm font-light text-zinc-500">
-            {mode === 'login'
-              ? 'Ingresa para continuar a tu espacio de KairoState.'
-              : 'Regístrate como usuario comprador o como agente inmobiliario.'}
-          </p>
+            <p className="mt-1 text-xs sm:text-sm font-light text-zinc-500">
+              {isRegister
+                ? 'Regístrate como usuario comprador o agente inmobiliario.'
+                : 'Ingresa para continuar a tu espacio de KairoState.'}
+            </p>
+          </div>
         </div>
 
-        {/* Mode switcher */}
-        <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-black/[0.05] mb-5">
+        {/* Sliding segmented mode switcher */}
+        <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-black/[0.055] mb-4">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-white shadow-[0_2px_8px_rgba(0,0,0,0.08)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isRegister ? 'translate-x-full' : 'translate-x-0'
+            }`}
+          />
           <button
             type="button"
             onClick={() => switchMode('login')}
-            className={`py-2 text-xs font-medium rounded-xl transition-all duration-200 cursor-pointer ${
-              mode === 'login'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-500 hover:text-zinc-800'
+            className={`relative z-10 py-2 text-xs font-medium rounded-xl transition-colors duration-200 cursor-pointer ${
+              !isRegister ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'
             }`}
           >
             Iniciar sesión
@@ -104,10 +121,8 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
           <button
             type="button"
             onClick={() => switchMode('register')}
-            className={`py-2 text-xs font-medium rounded-xl transition-all duration-200 cursor-pointer ${
-              mode === 'register'
-                ? 'bg-white text-zinc-900 shadow-xs'
-                : 'text-zinc-500 hover:text-zinc-800'
+            className={`relative z-10 py-2 text-xs font-medium rounded-xl transition-colors duration-200 cursor-pointer ${
+              isRegister ? 'text-zinc-900' : 'text-zinc-500 hover:text-zinc-800'
             }`}
           >
             Registrarse
@@ -117,97 +132,112 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
         {error && (
           <div
             role="alert"
-            className="mb-4 rounded-2xl border border-red-200/90 bg-red-50/90 px-4 py-2.5 text-xs text-red-700 animate-panel-enter"
+            className="mb-3.5 rounded-2xl border border-red-200/90 bg-red-50/90 px-4 py-2.5 text-xs text-red-700 animate-panel-enter"
           >
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3.5">
-          {mode === 'register' && (
-            <>
-              {/* Account role selector */}
-              <div className="space-y-1.5">
-                <span className="block text-[11px] font-normal tracking-wide text-zinc-500">
-                  Tipo de cuenta
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setRole('user')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl border text-xs font-medium transition-all duration-200 cursor-pointer ${
-                      role === 'user'
-                        ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                        : 'bg-white/65 text-zinc-700 border-black/[0.08] hover:bg-white/90'
-                    }`}
-                  >
-                    <User className="w-3.5 h-3.5" />
-                    Usuario
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRole('agent')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-2xl border text-xs font-medium transition-all duration-200 cursor-pointer ${
-                      role === 'agent'
-                        ? 'bg-zinc-900 text-white border-zinc-900 shadow-xs'
-                        : 'bg-white/65 text-zinc-700 border-black/[0.08] hover:bg-white/90'
-                    }`}
-                  >
-                    <Briefcase className="w-3.5 h-3.5" />
-                    Agente
-                  </button>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          {/* Smoothly expanding registration fields (zero snap) */}
+          <div className="collapse-grid" data-open={isRegister} aria-hidden={!isRegister}>
+            <div className="collapse-grid-inner">
+              <div className="space-y-3 pb-0.5">
+                {/* Sliding account role selector */}
+                <div className="space-y-1">
+                  <span className="block text-[11px] font-normal tracking-wide text-zinc-500">
+                    Tipo de cuenta
+                  </span>
+                  <div className="relative grid grid-cols-2 p-1 rounded-2xl bg-white/65 border border-black/[0.08]">
+                    <div
+                      aria-hidden="true"
+                      className={`absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-xl bg-zinc-900 shadow-xs transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        role === 'agent' ? 'translate-x-full' : 'translate-x-0'
+                      }`}
+                    />
+                    <button
+                      type="button"
+                      tabIndex={isRegister ? 0 : -1}
+                      onClick={() => onRoleChange('user')}
+                      className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                        role === 'user' ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      <User className="w-3.5 h-3.5" />
+                      Usuario
+                    </button>
+                    <button
+                      type="button"
+                      tabIndex={isRegister ? 0 : -1}
+                      onClick={() => onRoleChange('agent')}
+                      className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-200 cursor-pointer ${
+                        role === 'agent' ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
+                      }`}
+                    >
+                      <Briefcase className="w-3.5 h-3.5" />
+                      Agente
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <LoginField
-                  label="Nombre"
-                  type="text"
-                  required
-                  placeholder="Ej. Ana"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
-                />
-                <LoginField
-                  label="Apellido"
-                  type="text"
-                  required
-                  placeholder="Ej. Torres"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
-                />
-              </div>
-
-              <LoginField
-                label="Teléfono"
-                type="tel"
-                placeholder="+51 987 654 321"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-
-              {role === 'agent' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 animate-panel-enter">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <LoginField
-                    label="N° de Licencia"
+                    label="Nombre"
                     type="text"
-                    required
-                    placeholder="Ej. KS-204510"
-                    value={licenseNumber}
-                    onChange={(e) => setLicenseNumber(e.target.value)}
+                    required={isRegister}
+                    tabIndex={isRegister ? 0 : -1}
+                    placeholder="Ej. Ana"
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
                   />
                   <LoginField
-                    label="Tipo de Agente"
+                    label="Apellido"
                     type="text"
-                    required
-                    placeholder="Residencial, Comercial..."
-                    value={agentType}
-                    onChange={(e) => setAgentType(e.target.value)}
+                    required={isRegister}
+                    tabIndex={isRegister ? 0 : -1}
+                    placeholder="Ej. Torres"
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
                   />
                 </div>
-              )}
-            </>
-          )}
+
+                <LoginField
+                  label="Teléfono"
+                  type="tel"
+                  tabIndex={isRegister ? 0 : -1}
+                  placeholder="+51 987 654 321"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                />
+
+                {/* Nested smooth accordion for agent-only fields */}
+                <div className="collapse-grid" data-open={isAgentRegister} aria-hidden={!isAgentRegister}>
+                  <div className="collapse-grid-inner">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-0.5">
+                      <LoginField
+                        label="N° de Licencia"
+                        type="text"
+                        required={isAgentRegister}
+                        tabIndex={isAgentRegister ? 0 : -1}
+                        placeholder="Ej. KS-204510"
+                        value={licenseNumber}
+                        onChange={(e) => setLicenseNumber(e.target.value)}
+                      />
+                      <LoginField
+                        label="Tipo de Agente"
+                        type="text"
+                        required={isAgentRegister}
+                        tabIndex={isAgentRegister ? 0 : -1}
+                        placeholder="Residencial, Comercial..."
+                        value={agentType}
+                        onChange={(e) => setAgentType(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
 
           <LoginField
             label="Correo electrónico"
@@ -222,7 +252,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
           <LoginField
             label="Contraseña"
             type={showPassword ? 'text' : 'password'}
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            autoComplete={isRegister ? 'new-password' : 'current-password'}
             required
             minLength={6}
             placeholder="••••••••"
@@ -244,16 +274,16 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
             }
           />
 
-          <div className="pt-2">
+          <div className="pt-1.5">
             <button
               type="submit"
               disabled={submitting}
-              className="group w-full h-12 rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white text-[15px] font-light tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(0,0,0,0.14)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.18)] hover:-translate-y-[1px] active:scale-[0.985] active:translate-y-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 focus:ring-offset-white/60"
+              className="group w-full h-11 rounded-2xl bg-zinc-900 hover:bg-zinc-800 disabled:opacity-60 text-white text-sm font-normal tracking-wide inline-flex items-center justify-center gap-2 shadow-[0_8px_22px_rgba(0,0,0,0.14)] hover:shadow-[0_12px_28px_rgba(0,0,0,0.18)] hover:-translate-y-[1px] active:scale-[0.985] active:translate-y-0 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:ring-offset-2 focus:ring-offset-white/60"
             >
               <span>
                 {submitting
                   ? 'Procesando...'
-                  : mode === 'login'
+                  : !isRegister
                     ? 'Ingresar'
                     : role === 'agent'
                       ? 'Registrarme como Agente'
@@ -266,7 +296,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({ onNext }) => {
       </div>
 
       {/* Subtle footer caption */}
-      <div className="mt-6 pt-4 border-t border-black/[0.06] flex items-center justify-between text-[11px] font-light tracking-wide text-zinc-400">
+      <div className="mt-5 pt-3.5 border-t border-black/[0.06] flex items-center justify-between text-[11px] font-light tracking-wide text-zinc-400">
         <span>KairoState</span>
         <span>Acceso privado</span>
       </div>
