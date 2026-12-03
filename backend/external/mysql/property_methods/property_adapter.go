@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
+	"strings"
 
 	models "project_real_state/models/property"
 	"project_real_state/repository"
@@ -194,6 +196,142 @@ func (p *PropertyAdapter) GetAll(ctx context.Context) ([]models.Property, error)
 	}
 	return properties, rows.Err()
 }
+
+func pickCoverImage(images []models.PropertyImage) []models.PropertyImage {
+	if len(images) == 0 {
+		return []models.PropertyImage{}
+	}
+	for _, img := range images {
+		if img.IsCover {
+			return []models.PropertyImage{img}
+		}
+	}
+	return []models.PropertyImage{images[0]}
+}
+
+
+func (p *PropertyAdapter) ListPaginated(ctx context.Context, filter models.PropertyListFilter) (models.PaginatedProperties, error) {
+	page := filter.Page
+	if page < 1 {
+		page = 1
+	}
+	limit := filter.Limit
+	if limit < 1 {
+		limit = 12
+	}
+	if limit < 50 {
+		limit = 50
+	}
+	offset := (page - 1) * limit
+
+	conditions := make([]string, 0)
+	args := make([]any,0)
+
+	if q := strings.TrimSpace(filter.Search); q != "" {
+		like := "%" + q + "%" // Wrap search term with wildcards for SQL LIKE
+		conditions = append (conditions, "(name LIKE ? OR address LIKE ? OR zone LIKE ?)")
+		args = append(args, like, like, like)
+	}
+
+	if z := strings.TrimSpace(filter.Zone); z != "" && !strings.EqualFold(z, "all") {
+		conditions = append(conditions, "LOWER(zone) = LOWER(?)")
+		args = append(args, z)
+	}
+
+	if pt := strings.TrimSpace(filter.PropertyType); pt != "" && !strings.EqualFold(pt, "all") {
+		conditions = append(conditions, "property_type = ?")
+		args = append(args, pt)
+	}
+
+	if filter.MaxPriceCents > 0 {
+		conditions = append(conditions, "price_cents <= ?")
+		args = append(args, filter.MaxPriceCents)
+	}
+
+	whereClause := ""
+	if (len(conditions) > 0) {
+		whereClause = "WHERE " + strings.Join(conditions, " AND ")
+	}
+
+	var total int
+	countQuery := "SELECT COUNT(*) FROM properties" + whereClause
+	if err := p.database.QueryRowContext(ctx,countQuery, args...).Scan(&total); err != nil {
+		return models.PaginatedProperties{}, fmt.Errorf("error counting properties: %w", err)
+	}
+
+	 query := `
+            SELECT
+                id, name, price_cents, address, agent_id,
+                COALESCE(zone, ''), COALESCE(currency, 'USD'), is_available, size_m2,
+                COALESCE(property_type, 'house'), levels, bedrooms, bathrooms,
+                floor, rooms, quantity_of_parcels, images_json
+            FROM properties` + whereClause + `
+            ORDER BY id DESC
+            LIMIT ? OFFSET ?
+        `
+	listArgs := append(append([]any{}, args...), limit, offset)
+	rows, err := p.database.QueryContext(ctx, query, listArgs...)
+	if err != nil {
+		return modes.PaginatedProperties{}, err
+}
+
+defer rows.Close()
+
+items := make([]models.Property, 0, limit)
+for rows.Next() {
+	var prop models.Property
+	var imagesRaw sql.NullString
+	if err := rows.Scan(
+		&prop.ID,
+		&prop.Name,
+		&prop.PriceCents,
+		&prop.Address,
+		&prop.AgentID,
+		&prop.Zone,
+		&prop.Currency,
+		&prop.IsAvailable,
+		&prop.SizeM2,
+		&prop.PropertyType,
+		&prop.Levels,
+		&prop.Bedrooms,
+		&prop.Bathrooms,
+		&prop.Floor,
+		&prop.Rooms,
+		&prop.QuantityOfParcels,
+		&imagesRaw,
+	); err != nil {
+		return models.PaginatedProperties{}, err
+	}
+
+	totalPages := int(math.Ceil(float64(total) / float64(limit)))
+	return models.PaginatedProperties{
+		Items: items,
+		Total: total,
+		Page:  page,
+		Limit: limit,
+		TotalPages: totalPages,
+	}, nil
+
+}
+
+func (p *PropertyAdapter) GetZones(ctx context.Context) ([]string, error) {
+	rows, err := p.database.QueryContext(ctx, "SELECT DISTINCT zone FROM properties WHERE zone <> '' ORDER BY zone ASC")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	zones := make([]string, 0)
+	for rows.Next() {
+		var z string
+		if err := rows.Scan(&z); err != nil {
+			return nil, err
+		}
+		zones = append(zones, z)
+	}
+	return zones, rows.Err()
+}
+
 
 // Update modifies all editable fields of an existing property record.
 func (p *PropertyAdapter) Update(ctx context.Context, prop models.Property) error {

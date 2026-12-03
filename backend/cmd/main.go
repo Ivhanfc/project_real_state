@@ -16,6 +16,8 @@ import (
 	"project_real_state/repository"
 	"strings"
 	"time"
+	"strconv"
+	propmodels "project_real_state/models/property"
 
 	"github.com/improbable-eng/grpc-web/go/grpcweb"
 	"github.com/joho/godotenv"
@@ -137,15 +139,45 @@ func main() {
 						http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 						return
 					}
-					properties, err := propertyRepo.GetAll(r.Context())
+					q := r.URL.Query()
+					page, _ := strconv.Atoi(q.Get("page"))
+					limit, _ := strconv.Atoi(q.Get("limit"))
+					maxPrice, _ := strconv.ParseInt(q.Get("max_price"), 10, 64)
+
+					result, err := propertyRepo.ListPaginated(r.Context(), propmodels.PropertyListFilter
+					{
+						Page: page,
+						Limit: limit,
+						Search: q.Get("search"),
+						Zone: q.Get("zone"),
+						PropertyType: q.Get("property_type"),
+						MaxPriceCents: maxPrice * 100,
+					})
+
 					if err != nil {
-						http.Error(w, fmt.Sprintf("failed to list properties: %v", err), http.StatusInternalServerError)
+						http.Error(w, fmt.Sprintf("faild to list properties: %v", err), http.StatusInternalServerError)
 						return
 					}
 					w.Header().Set("Content-Type", "application/json")
-					if err := json.NewEncoder(w).Encode(properties); err != nil {
+					if err := json.NewEncoder(w).Encode(result); err!=nil {
 						log.Printf("failed to encode properties response: %v", err)
 					}
+					return
+
+				case r.URL.Path == "/api/properties/zones":
+					if r.Method != http.MethodGet {
+						http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+						return
+					}
+
+					zones, err := propertyRepo.GetZones(r.Context())
+					if err != nil {
+						http.Error(w, fmt.Sprintf("failed to list zones: %v", err), http.StatusInternalServerError)
+						return
+					}
+
+					w.Header().Set("Content-Type", "application/json")
+					_ = json.NewEncoder(w).Encode(zones)
 					return
 
 				case strings.HasPrefix(r.URL.Path, "/api/properties/") && strings.HasSuffix(r.URL.Path, "/view"):

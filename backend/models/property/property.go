@@ -1,5 +1,23 @@
 package models
 
+
+type PropertyListFilter struct {
+	Page int
+	Limit int
+	Search string
+	Zone string
+	PropertyType string
+	MaxPriceCents int64
+}
+
+type PaginatedProperties struct {
+	Items []Property `json:"items"`
+	Total int 	  `json:"total"`
+	Page  int 	  `json:"page"`
+	Limit int 	  `json:"limit"`
+	TotalPages int 	  `json:"total_pages"` 
+}
+
 // Property represents the core domain model for a real estate listing.
 type Property struct {
 	ID                uint            `json:"id"`

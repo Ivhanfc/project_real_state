@@ -55,4 +55,14 @@ export interface PropertyFilterParams {
   min_price?: number
   max_price?: number
   is_available?: boolean
+  page?: number
+  limit?: number
+}
+
+export interface PaginatedPropertiesResponse {
+  items: Property[]
+  total: number
+  page: number
+  limit: number
+  total_pages: number
 }

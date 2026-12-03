@@ -1,4 +1,4 @@
-import type { Property, PropertyFilterParams, CreatePropertyInput } from '@/types/property'
+import type { Property, PropertyFilterParams, CreatePropertyInput, PaginatedPropertiesResponse } from '@/types/property'
 import type { Property as ProtoProperty } from '../../gen/property/v1/property_pb'
 import { createPropertyClient } from '../../services/propertyClient'
 import {
@@ -130,33 +130,34 @@ function normalizeRestProperty(raw: Property): Property {
 
 export const propertyService = {
   // Fetch all properties from the Go REST endpoint and apply client-side catalog filters.
-  async getAll(filters?: PropertyFilterParams): Promise<Property[]> {
-    const rawList = await apiRequest<Property[]>('/api/properties')
-    let list = (rawList || []).map(normalizeRestProperty)
+  async getAll(filters?: PropertyFilterParams, signal?: AbortSignal): Promise<PaginatedPropertiesResponse>{
+    const params = new URLSearchParams()
+    params.set('page', String(filters?.page ?? 1))
+    params.set('limit', String(filters?. limit ?? 12))
 
-    if (filters?.search) {
-      const q = filters.search.toLowerCase()
-      list = list.filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.address.toLowerCase().includes(q) ||
-          p.zone.toLowerCase().includes(q)
-      )
+    if (filters?.search?.trim()){
+      params.set('search', filters.search.trim())
     }
-
     if (filters?.zone && filters.zone !== 'all') {
-      list = list.filter((p) => p.zone.toLowerCase() === filters.zone?.toLowerCase())
+      params.set('zone', filters.zone)
+    }
+    if (filters?.property_type && filters.property_type !== 'all')
+    {
+      params.set('property_type', filters.property_type)
+    }
+    if (filters?.max_price)
+    {
+      params.set('max_price', String(filters.max_price))
     }
 
-    if (filters?.property_type && filters.property_type !== 'all') {
-      list = list.filter((p) => p.property_type === filters.property_type)
-    }
-
-    if (filters?.max_price) {
-      list = list.filter((p) => p.price_cents <= filters.max_price! * 100)
-    }
-
-    return list
+    const res = await apiRequest<PaginatedPropertiesResponse>(
+      `/api/properties?${params.toString}`,
+      { signal }
+    )
+      return {
+    ...res,
+    items: (res.items || []).map(normalizeRestProperty),  
+  }
   },
 
   // Fetch a single property by ID via gRPC-Web (PropertyService.GetProperty).
@@ -198,9 +199,8 @@ export const propertyService = {
     return Boolean(res.data)
   },
 
-  // Return unique non-empty zones present in the database for catalog filtering.
   async getAvailableZones(): Promise<string[]> {
-    const list = await this.getAll()
-    return Array.from(new Set(list.map((p) => p.zone).filter(Boolean)))
+    const zones = await apiRequest<string[]>('/api/properties/zones')
+    return Array.isArray(zones) ? zones : []
   },
 }

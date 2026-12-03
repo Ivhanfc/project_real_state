@@ -190,6 +190,14 @@ func (m *mockPropRepo) GetAll(_ context.Context) ([]propmodels.Property, error) 
 	return out, nil
 }
 
+func (m *mockPropRepo) ListPaginated(_ context.Context, _ propmodels.PropertyListFilter) (propmodels.PaginatedProperties, error) {
+	reutrn propmodels.PaginatedProperties {}, nil
+} 
+
+func (m *mockPropRepo) GetZones(_ context.Context) ([]string, error) {
+	return []string {}, nil
+}
+
 func (m *mockPropRepo) Update(_ context.Context, prop propmodels.Property) error {
 	m.props[prop.ID] = prop
 	return nil

@@ -109,6 +109,8 @@ func EnsureSchema(ctx context.Context, db *sql.DB) error {
 		`ALTER TABLE properties ADD COLUMN IF NOT EXISTS rooms INT NOT NULL DEFAULT 0`,
 		`ALTER TABLE properties ADD COLUMN IF NOT EXISTS quantity_of_parcels INT NOT NULL DEFAULT 0`,
 		`ALTER TABLE properties ADD COLUMN IF NOT EXISTS images_json LONGTEXT`,
+		`CREATE INDEX IF NOT EXISTS idx_properties_type_zone_price ON properties (property_type, zone, price_cents)`,
+		`CREATE INDEX IF NOT EXISTS idx_properties_zone ON properties (zone)`,
 	}
 
 	for _, stmt := range alterStatements {
