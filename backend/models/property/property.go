@@ -15,7 +15,7 @@ type PaginatedProperties struct {
 	Total int 	  `json:"total"`
 	Page  int 	  `json:"page"`
 	Limit int 	  `json:"limit"`
-	TotalPages int 	  `json:"total_pages"` 
+	TotalPages int 	  `json:"total_pages"`
 }
 
 // Property represents the core domain model for a real estate listing.

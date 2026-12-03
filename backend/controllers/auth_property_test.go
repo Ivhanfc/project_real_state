@@ -191,11 +191,11 @@ func (m *mockPropRepo) GetAll(_ context.Context) ([]propmodels.Property, error) 
 }
 
 func (m *mockPropRepo) ListPaginated(_ context.Context, _ propmodels.PropertyListFilter) (propmodels.PaginatedProperties, error) {
-	reutrn propmodels.PaginatedProperties {}, nil
-} 
+	return propmodels.PaginatedProperties{}, nil
+}
 
 func (m *mockPropRepo) GetZones(_ context.Context) ([]string, error) {
-	return []string {}, nil
+	return []string{}, nil
 }
 
 func (m *mockPropRepo) Update(_ context.Context, prop propmodels.Property) error {

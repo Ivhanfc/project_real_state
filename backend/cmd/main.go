@@ -144,18 +144,17 @@ func main() {
 					limit, _ := strconv.Atoi(q.Get("limit"))
 					maxPrice, _ := strconv.ParseInt(q.Get("max_price"), 10, 64)
 
-					result, err := propertyRepo.ListPaginated(r.Context(), propmodels.PropertyListFilter
-					{
-						Page: page,
-						Limit: limit,
-						Search: q.Get("search"),
-						Zone: q.Get("zone"),
-						PropertyType: q.Get("property_type"),
+					result, err := propertyRepo.ListPaginated(r.Context(), propmodels.PropertyListFilter{
+						Page:          page,
+						Limit:         limit,
+						Search:        q.Get("search"),
+						Zone:          q.Get("zone"),
+						PropertyType:  q.Get("property_type"),
 						MaxPriceCents: maxPrice * 100,
 					})
 
 					if err != nil {
-						http.Error(w, fmt.Sprintf("faild to list properties: %v", err), http.StatusInternalServerError)
+						http.Error(w, fmt.Sprintf("failed to list properties: %v", err), http.StatusInternalServerError)
 						return
 					}
 					w.Header().Set("Content-Type", "application/json")

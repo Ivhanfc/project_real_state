@@ -19,10 +19,10 @@ export const HomePage: React.FC = () => {
 
     // Load featured properties from the backend and handle connection failures gracefully.
     propertyService
-      .getAll()
+      .getAll({ page: 1, limit: 3})
       .then((data) => {
         if (cancelled) return
-        setProperties(data.slice(0, 3))
+        setProperties(data.items)
         setError(null)
       })
       .catch((err) => {
