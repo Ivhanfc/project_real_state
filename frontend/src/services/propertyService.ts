@@ -151,7 +151,7 @@ export const propertyService = {
     }
 
     const res = await apiRequest<PaginatedPropertiesResponse>(
-      `/api/properties?${params.toString}`,
+      `/api/properties?${params.toString()}`,
       { signal }
     )
       return {

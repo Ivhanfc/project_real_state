@@ -13,6 +13,7 @@ import (
 	usermethods "project_real_state/external/mysql/user_methods"
 	usermodels "project_real_state/models/user"
 	"project_real_state/repository"
+	"project_real_state/validators"
 )
 
 // AuthHandler serves REST endpoints for user/agent registration, login, session lookup,
@@ -138,20 +139,18 @@ func (h *AuthHandler) HandleRegister(w http.ResponseWriter, r *http.Request) {
 		req.Role = "user"
 	}
 
-	if req.FirstName == "" || req.LastName == "" || req.Email == "" || !strings.Contains(req.Email, "@") {
-		writeError(w, http.StatusBadRequest, "first_name, last_name, and a valid email are required")
-		return
-	}
-	if len(req.Password) < 6 {
-		writeError(w, http.StatusBadRequest, "password must be at least 6 characters")
-		return
-	}
-	if req.Role != "user" && req.Role != "agent" {
-		writeError(w, http.StatusBadRequest, "role must be 'user' or 'agent'")
-		return
-	}
-	if req.Role == "agent" && strings.TrimSpace(req.LicenseNumber) == "" {
-		writeError(w, http.StatusBadRequest, "license_number is required for agents")
+	// Validate all registration fields using the shared auth validator module.
+	if err := validators.ValidateRegisterInput(
+		req.FirstName,
+		req.LastName,
+		req.Phone,
+		req.Email,
+		req.Password,
+		req.Role,
+		req.LicenseNumber,
+		req.Type,
+	); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -236,8 +235,10 @@ func (h *AuthHandler) HandleLogin(w http.ResponseWriter, r *http.Request) {
 	}
 
 	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if email == "" || req.Password == "" {
-		writeError(w, http.StatusBadRequest, "Ingresa tu correo electrónico y contraseña")
+
+	// Validate login credentials format before querying the database.
+	if err := validators.ValidateLoginInput(email, req.Password); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 
@@ -462,8 +463,11 @@ func (h *AuthHandler) HandleCreateContactRequest(w http.ResponseWriter, r *http.
 	}
 
 	msg := strings.TrimSpace(payload.Message)
-	if msg == "" {
-		msg = "Hola, estoy interesado en esta propiedad y me gustaría solicitar una visita."
+
+	// Validate buyer contact message length before storing the request.
+	if err := validators.ValidateContactMessage(msg); err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
 	}
 
 	sourceLead := formatSourceLead(user, "solicitud_contacto")

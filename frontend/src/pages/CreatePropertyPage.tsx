@@ -7,6 +7,8 @@ import { Select } from '@/components/ui/Select'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
 import { useAuth } from '@/context/AuthContext'
+import { hasErrors, type ValidationErrors } from '@/validators/common'
+import { validatePropertyForm } from '@/validators/propertyValidator'
 import { Building2, ArrowLeft } from 'lucide-react'
 
 export const CreatePropertyPage: React.FC = () => {
@@ -14,6 +16,7 @@ export const CreatePropertyPage: React.FC = () => {
   const { account } = useAuth()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
 
   const [formData, setFormData] = useState({
     name: '',
@@ -35,16 +38,24 @@ export const CreatePropertyPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setSubmitting(true)
     setError(null)
+
+    // Validate all form fields before submitting to the backend.
+    const errors = validatePropertyForm(formData)
+    setFieldErrors(errors)
+    if (hasErrors(errors)) {
+      return
+    }
+
+    setSubmitting(true)
 
     try {
       const baseData = {
         agent_id: account?.user_id ?? 0,
-        name: formData.name,
-        description: formData.description,
-        address: formData.address,
-        zone: formData.zone,
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        address: formData.address.trim(),
+        zone: formData.zone.trim(),
         price_cents: Math.round(formData.price * 100),
         currency: formData.currency,
         is_available: true,
@@ -53,7 +64,7 @@ export const CreatePropertyPage: React.FC = () => {
           {
             image_id: `img-${Date.now()}`,
             property_id: 0,
-            url: formData.imageUrl,
+            url: formData.imageUrl.trim(),
             is_cover: true,
             display_order: 1,
           },
@@ -120,7 +131,7 @@ export const CreatePropertyPage: React.FC = () => {
       </ScrollReveal>
 
       <ScrollReveal variant="up" delay={120}>
-        <form onSubmit={handleSubmit} className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
+        <form onSubmit={handleSubmit} noValidate className="glass-panel rounded-3xl p-6 sm:p-8 space-y-6">
           {error && (
             <div className="rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm text-red-700">
               Error al publicar la propiedad: {error}
@@ -132,13 +143,18 @@ export const CreatePropertyPage: React.FC = () => {
               placeholder="Ej. Casa en La Molina con jardín"
               required
               value={formData.name}
+              error={fieldErrors.name}
               onChange={(e) => setFormData({ ...formData, name: e.target.value })}
             />
 
             <Select
               label="Tipo de Inmueble"
               value={formData.property_type}
-              onChange={(e) => setFormData({ ...formData, property_type: e.target.value as PropertyType })}
+              error={fieldErrors.property_type}
+              onChange={(e) => {
+                setFormData({ ...formData, property_type: e.target.value as PropertyType })
+                setFieldErrors({})
+              }}
             >
               <option value="house">Casa</option>
               <option value="apartment">Departamento</option>
@@ -152,6 +168,7 @@ export const CreatePropertyPage: React.FC = () => {
               placeholder="Ej. Av. Javier Prado Este 2500"
               required
               value={formData.address}
+              error={fieldErrors.address}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
             />
 
@@ -160,6 +177,7 @@ export const CreatePropertyPage: React.FC = () => {
               placeholder="Ej. San Isidro, Surco, Miraflores..."
               required
               value={formData.zone}
+              error={fieldErrors.zone}
               onChange={(e) => setFormData({ ...formData, zone: e.target.value })}
             />
           </div>
@@ -171,6 +189,7 @@ export const CreatePropertyPage: React.FC = () => {
               min={1}
               required
               value={formData.price}
+              error={fieldErrors.price}
               onChange={(e) => setFormData({ ...formData, price: Number(e.target.value) })}
             />
 
@@ -180,6 +199,7 @@ export const CreatePropertyPage: React.FC = () => {
               min={1}
               required
               value={formData.size_m2}
+              error={fieldErrors.size_m2}
               onChange={(e) => setFormData({ ...formData, size_m2: Number(e.target.value) })}
             />
 
@@ -188,6 +208,7 @@ export const CreatePropertyPage: React.FC = () => {
               placeholder="https://..."
               required
               value={formData.imageUrl}
+              error={fieldErrors.imageUrl}
               onChange={(e) => setFormData({ ...formData, imageUrl: e.target.value })}
             />
           </div>
@@ -199,6 +220,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.bedrooms}
+                error={fieldErrors.bedrooms}
                 onChange={(e) => setFormData({ ...formData, bedrooms: Number(e.target.value) })}
               />
               <Input
@@ -206,6 +228,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.bathrooms}
+                error={fieldErrors.bathrooms}
                 onChange={(e) => setFormData({ ...formData, bathrooms: Number(e.target.value) })}
               />
               <Input
@@ -213,6 +236,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.levels}
+                error={fieldErrors.levels}
                 onChange={(e) => setFormData({ ...formData, levels: Number(e.target.value) })}
               />
             </div>
@@ -225,6 +249,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.floor}
+                error={fieldErrors.floor}
                 onChange={(e) => setFormData({ ...formData, floor: Number(e.target.value) })}
               />
               <Input
@@ -232,6 +257,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.rooms}
+                error={fieldErrors.rooms}
                 onChange={(e) => setFormData({ ...formData, rooms: Number(e.target.value) })}
               />
             </div>
@@ -244,6 +270,7 @@ export const CreatePropertyPage: React.FC = () => {
                 type="number"
                 min={1}
                 value={formData.quantity_of_parcels}
+                error={fieldErrors.quantity_of_parcels}
                 onChange={(e) => setFormData({ ...formData, quantity_of_parcels: Number(e.target.value) })}
               />
             </div>
@@ -255,12 +282,19 @@ export const CreatePropertyPage: React.FC = () => {
             </label>
             <textarea
               rows={4}
-              className="w-full rounded-xl bg-white/80 px-3.5 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 border border-zinc-300/80 backdrop-blur-md field-smooth hover:border-zinc-400/90 hover:bg-white/95 hover:shadow-[0_2px_10px_rgba(0,0,0,0.04)] focus:outline-none focus:border-zinc-900 focus:bg-white focus:ring-4 focus:ring-zinc-900/10 focus:shadow-[0_6px_20px_rgba(0,0,0,0.06)] focus:-translate-y-[1px]"
+              className={`w-full rounded-xl bg-white/80 px-3.5 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 border backdrop-blur-md field-smooth hover:bg-white/95 hover:shadow-[0_2px_10px_rgba(0,0,0,0.04)] focus:outline-none focus:bg-white focus:ring-4 focus:shadow-[0_6px_20px_rgba(0,0,0,0.06)] focus:-translate-y-[1px] ${
+                fieldErrors.description
+                  ? 'border-rose-500 hover:border-rose-500 focus:border-rose-500 focus:ring-rose-500/20'
+                  : 'border-zinc-300/80 hover:border-zinc-400/90 focus:border-zinc-900 focus:ring-zinc-900/10'
+              }`}
               placeholder="Detalles sobre comodidades, cochera, servicios, etc."
               required
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
             />
+            {fieldErrors.description && (
+              <p className="mt-1 text-xs text-rose-600 animate-panel-enter">{fieldErrors.description}</p>
+            )}
           </div>
 
           <div className="flex justify-end gap-3 pt-3 border-t border-zinc-200/80">

@@ -4,12 +4,14 @@ import { cn } from '@/utils/cn'
 export interface LoginFieldProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label: string
   trailing?: React.ReactNode
+  error?: string
 }
 
 // Minimalist hairline input field for the login window
 export const LoginField: React.FC<LoginFieldProps> = ({
   label,
   trailing,
+  error,
   id,
   className,
   ...props
@@ -34,6 +36,7 @@ export const LoginField: React.FC<LoginFieldProps> = ({
             'hover:bg-white/85 hover:border-black/[0.14]',
             'focus:bg-white focus:border-zinc-900/70 focus:outline-none focus:ring-4 focus:ring-zinc-900/[0.07] focus:-translate-y-[0.5px]',
             trailing && 'pr-10',
+            error && 'border-rose-500 hover:border-rose-500 focus:border-rose-500 focus:ring-rose-500/20',
             className
           )}
           {...props}
@@ -42,6 +45,9 @@ export const LoginField: React.FC<LoginFieldProps> = ({
           <div className="absolute inset-y-0 right-2.5 flex items-center">{trailing}</div>
         )}
       </div>
+
+      {/* Render field-level validation feedback when present */}
+      {error && <p className="text-xs text-rose-600 animate-panel-enter">{error}</p>}
     </div>
   )
 }

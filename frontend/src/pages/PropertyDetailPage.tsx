@@ -6,6 +6,7 @@ import { propertyService } from '@/services/propertyService'
 import { authService } from '@/services/authService'
 import { useAuth } from '@/context/AuthContext'
 import { formatPrice, formatArea, formatPropertyType } from '@/utils/formatters'
+import { validateContactMessage } from '@/validators/contactValidator'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ScrollReveal } from '@/components/ui/ScrollReveal'
@@ -135,11 +136,19 @@ export const PropertyDetailPage: React.FC = () => {
   const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!property || !isUser) return
+
+    // Validate the buyer message before calling the backend endpoint.
+    const validationError = validateContactMessage(contactMessage)
+    if (validationError) {
+      setContactError(validationError)
+      return
+    }
+
     setContactSubmitting(true)
     setContactError(null)
 
     try {
-      await authService.sendContactRequest(property.id, contactMessage)
+      await authService.sendContactRequest(property.id, contactMessage.trim())
       setContacted(true)
     } catch (err) {
       setContactError(err instanceof Error ? err.message : 'No se pudo enviar tu solicitud')
@@ -488,7 +497,7 @@ export const PropertyDetailPage: React.FC = () => {
                     <span>¡Solicitud enviada con éxito! {agentFullName} recibirá tus datos y se pondrá en contacto contigo.</span>
                   </div>
                 ) : (
-                  <form onSubmit={handleContactSubmit} className="space-y-3">
+                  <form onSubmit={handleContactSubmit} noValidate className="space-y-3">
                     <div>
                       <label htmlFor="visit-message" className="block text-[11px] font-medium text-zinc-300 mb-1.5">
                         Mensaje para {agentFullName}

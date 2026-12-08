@@ -3,6 +3,8 @@ import { ArrowRight, Building2, Eye, EyeOff, User, Briefcase } from 'lucide-reac
 import { LoginField } from './LoginField'
 import { useAuth } from '@/context/AuthContext'
 import type { UserRole } from '@/types/user'
+import { hasErrors, type ValidationErrors } from '@/validators/common'
+import { validateLoginForm, validateRegisterForm } from '@/validators/authValidator'
 
 export type AuthMode = 'login' | 'register'
 
@@ -27,6 +29,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [fieldErrors, setFieldErrors] = useState<ValidationErrors>({})
 
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -42,26 +45,54 @@ export const LoginCard: React.FC<LoginCardProps> = ({
   const switchMode = (nextMode: AuthMode) => {
     onModeChange(nextMode)
     setError(null)
+    setFieldErrors({})
+  }
+
+  // Clear stale field errors when switching between user and agent roles.
+  const handleRoleChange = (nextRole: UserRole) => {
+    onRoleChange(nextRole)
+    setFieldErrors({})
   }
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setError(null)
+
+    // Run modular client-side validation before sending the request.
+    const errors =
+      mode === 'login'
+        ? validateLoginForm({ email, password })
+        : validateRegisterForm({
+            firstName,
+            lastName,
+            phone,
+            email,
+            password,
+            role,
+            licenseNumber,
+            agentType,
+          })
+
+    setFieldErrors(errors)
+    if (hasErrors(errors)) {
+      return
+    }
+
     setSubmitting(true)
 
     try {
       if (mode === 'login') {
-        await login({ email, password })
+        await login({ email: email.trim(), password })
       } else {
         await register({
-          first_name: firstName,
-          last_name: lastName,
-          phone,
-          email,
+          first_name: firstName.trim(),
+          last_name: lastName.trim(),
+          phone: phone.trim(),
+          email: email.trim(),
           password,
           role,
-          license_number: role === 'agent' ? licenseNumber : undefined,
-          type: role === 'agent' ? agentType : undefined,
+          license_number: role === 'agent' ? licenseNumber.trim() : undefined,
+          type: role === 'agent' ? agentType.trim() : undefined,
         })
       }
       onNext()
@@ -138,7 +169,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3">
           {/* Smoothly expanding registration fields (zero snap) */}
           <div className="collapse-grid" data-open={isRegister} aria-hidden={!isRegister}>
             <div className="collapse-grid-inner">
@@ -158,7 +189,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                     <button
                       type="button"
                       tabIndex={isRegister ? 0 : -1}
-                      onClick={() => onRoleChange('user')}
+                      onClick={() => handleRoleChange('user')}
                       className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-200 cursor-pointer ${
                         role === 'user' ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
@@ -169,7 +200,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                     <button
                       type="button"
                       tabIndex={isRegister ? 0 : -1}
-                      onClick={() => onRoleChange('agent')}
+                      onClick={() => handleRoleChange('agent')}
                       className={`relative z-10 flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs font-medium transition-colors duration-200 cursor-pointer ${
                         role === 'agent' ? 'text-white' : 'text-zinc-600 hover:text-zinc-900'
                       }`}
@@ -188,6 +219,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                     tabIndex={isRegister ? 0 : -1}
                     placeholder="Ej. Ana"
                     value={firstName}
+                    error={fieldErrors.firstName}
                     onChange={(e) => setFirstName(e.target.value)}
                   />
                   <LoginField
@@ -197,6 +229,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                     tabIndex={isRegister ? 0 : -1}
                     placeholder="Ej. Torres"
                     value={lastName}
+                    error={fieldErrors.lastName}
                     onChange={(e) => setLastName(e.target.value)}
                   />
                 </div>
@@ -207,6 +240,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                   tabIndex={isRegister ? 0 : -1}
                   placeholder="+51 987 654 321"
                   value={phone}
+                  error={fieldErrors.phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />
 
@@ -221,6 +255,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                         tabIndex={isAgentRegister ? 0 : -1}
                         placeholder="Ej. KS-204510"
                         value={licenseNumber}
+                        error={fieldErrors.licenseNumber}
                         onChange={(e) => setLicenseNumber(e.target.value)}
                       />
                       <LoginField
@@ -230,6 +265,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
                         tabIndex={isAgentRegister ? 0 : -1}
                         placeholder="Residencial, Comercial..."
                         value={agentType}
+                        error={fieldErrors.agentType}
                         onChange={(e) => setAgentType(e.target.value)}
                       />
                     </div>
@@ -246,6 +282,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
             required
             placeholder="nombre@kairostate.com"
             value={email}
+            error={fieldErrors.email}
             onChange={(e) => setEmail(e.target.value)}
           />
 
@@ -257,6 +294,7 @@ export const LoginCard: React.FC<LoginCardProps> = ({
             minLength={6}
             placeholder="••••••••"
             value={password}
+            error={fieldErrors.password}
             onChange={(e) => setPassword(e.target.value)}
             trailing={
               <button

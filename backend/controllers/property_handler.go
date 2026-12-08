@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 
 	propertyv1 "project_real_state/contracts/gen/property/v1"
 	models "project_real_state/models/property"
 	"project_real_state/repository"
+	"project_real_state/validators"
 
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -61,6 +63,11 @@ func (h *PropertyHandler) AddProperty(
 	}
 
 	prop := fromProtoProperty(req.GetProperty(), agentID)
+
+	// Validate property payload before saving to the database.
+	if err := validators.ValidateProperty(prop); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
 
 	newID, err := h.repo.Add(ctx, prop)
 	if err != nil {
@@ -130,6 +137,11 @@ func (h *PropertyHandler) UpdateProperty(
 	updated := fromProtoProperty(pbProp, existing.AgentID)
 	updated.ID = propertyID
 
+	// Validate updated property fields before persisting changes.
+	if err := validators.ValidateProperty(updated); err != nil {
+		return nil, status.Error(codes.InvalidArgument, err.Error())
+	}
+
 	if err := h.repo.Update(ctx, updated); err != nil {
 		return nil, status.Errorf(codes.Internal, "error updating property: %v", err)
 	}
@@ -178,9 +190,9 @@ func fromProtoProperty(pbProp *propertyv1.Property, agentID uint) models.Propert
 	images := make([]models.PropertyImage, 0, len(pbProp.GetPropertyImage()))
 	for _, img := range pbProp.GetPropertyImage() {
 		images = append(images, models.PropertyImage{
-			ImageID:      img.GetImageID(),
+			ImageID:      strings.TrimSpace(img.GetImageID()),
 			PropertyID:   uint(img.GetPropertyID()),
-			Url:          img.GetUrl(),
+			Url:          strings.TrimSpace(img.GetUrl()),
 			IsCover:      img.GetIsCover(),
 			DisplayOrder: int(img.GetDisplayOrder()),
 		})
@@ -189,13 +201,13 @@ func fromProtoProperty(pbProp *propertyv1.Property, agentID uint) models.Propert
 	prop := models.Property{
 		ID:             uint(pbProp.GetId()),
 		AgentID:        agentID,
-		Name:           pbProp.GetName(),
-		Description:    pbProp.GetDescription(),
+		Name:           strings.TrimSpace(pbProp.GetName()),
+		Description:    strings.TrimSpace(pbProp.GetDescription()),
 		PropertyImages: images,
-		Address:        pbProp.GetAddress(),
-		Zone:           pbProp.GetZone(),
+		Address:        strings.TrimSpace(pbProp.GetAddress()),
+		Zone:           strings.TrimSpace(pbProp.GetZone()),
 		PriceCents:     pbProp.GetPriceCents(),
-		Currency:       pbProp.GetCurrency(),
+		Currency:       strings.TrimSpace(pbProp.GetCurrency()),
 		IsAvailable:    pbProp.GetIsAvailable(),
 		SizeM2:         pbProp.GetSizeM2(),
 		PropertyType:   "house",
